@@ -3,14 +3,14 @@
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="3dp" />
-            <solid android:color="#00000000" />
+            <solid android:color="@android:color/transparent" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <scale android:scaleHeight="100%" android:scaleGravity="bottom">
             <shape android:shape="rectangle">
                 <corners android:radius="3dp" />
-                <solid android:color="#3DD68C" />
+                <solid android:color="@color/dinex_widget_primary" />
             </shape>
         </scale>
     </item>

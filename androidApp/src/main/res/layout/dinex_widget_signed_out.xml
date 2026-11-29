@@ -6,12 +6,15 @@
     android:background="@drawable/dinex_widget_background"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="13dp"
-    android:paddingBottom="14dp"
+    android:paddingStart="@dimen/dinex_widget_padding"
+    android:paddingEnd="@dimen/dinex_widget_padding"
+    android:paddingTop="6dp"
+    android:paddingBottom="@dimen/dinex_widget_padding"
     android:gravity="center">
-    <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/ic_widget_mark" android:contentDescription="@null" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_signed_out_title" android:textColor="#F2F5F3" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="10dp" android:fontFamily="sans-serif-medium" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_signed_out_body" android:textColor="#8FA39A" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="2dp" />
+    <FrameLayout android:layout_width="32dp" android:layout_height="32dp" android:background="@drawable/dinex_widget_icon_bg">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:src="@drawable/ic_widget_mark" android:tint="@color/dinex_widget_on_primary" android:contentDescription="@null" />
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_signed_out_title" android:textColor="@color/dinex_widget_on_surface" android:textSize="16sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="4dp" android:fontFamily="sans-serif-medium" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_signed_out_body" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="2dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:background="@drawable/dinex_widget_button_primary" android:gravity="center" android:text="@string/widget_sign_in_action" android:textColor="@color/dinex_widget_on_primary" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
 </LinearLayout>

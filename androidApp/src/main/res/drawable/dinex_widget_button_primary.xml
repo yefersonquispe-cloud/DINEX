@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33000000">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/dinex_widget_outline">
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="10dp" />
-            <solid android:color="#3DD68C" />
+            <corners android:radius="16dp" />
+            <solid android:color="@color/dinex_widget_primary" />
         </shape>
     </item>
 </ripple>

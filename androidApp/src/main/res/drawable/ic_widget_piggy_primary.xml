@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="18dp" android:height="18dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="@color/dinex_widget_primary" android:pathData="M20,9h-1.2A7.9,7.9 0,0 0,15 6.3V4h-4v2H9V4H5v2.9A7.1,7.1 0,0 0,2 12c0,2.1 1,4 2.6,5.2L4,21h3l1.1,-2.2c0.9,0.2 1.9,0.2 2.9,0.2h3c0.9,0 1.8,-0.1 2.6,-0.3L18,21h3l-0.8,-3.4A6.8,6.8 0,0 0,22 13v-2a2,2 0,0 0,-2 -2zM16.5,12a1,1 0,1 1,0 -2a1,1 0,0 1,0 2zM8,8h6v2H8z" /></vector>

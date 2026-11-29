@@ -10,15 +10,11 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 
-/** Base de los widgets: elige el diseño según el tamaño y lo actualiza con los datos de la cuenta. */
 abstract class DinexWidgetProvider : AppWidgetProvider() {
     protected abstract fun build(context: Context, snapshot: DinexWidgetSnapshot, widthDp: Int, heightDp: Int): RemoteViews
-
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = render(context, manager, ids)
-
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         render(context, manager, intArrayOf(id))
-
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == DinexWidgets.ACTION_TOGGLE_PRIVACY) {
@@ -46,40 +42,35 @@ abstract class DinexWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** Saldo del mes y gasto de hoy, con accesos rápidos; al agrandarlo suma la semana y los movimientos. */
 class DinexBalanceWidget : DinexWidgetProvider() {
     override fun build(context: Context, snapshot: DinexWidgetSnapshot, widthDp: Int, heightDp: Int): RemoteViews {
         val layout = when {
-            widthDp >= 250 && heightDp >= 320 -> R.layout.dinex_widget_balance_large
+            widthDp >= 250 && heightDp >= LARGE_MIN_HEIGHT -> R.layout.dinex_widget_balance_large
             widthDp >= 250 && heightDp >= 150 -> R.layout.dinex_widget_balance
             else -> R.layout.dinex_widget_balance_compact
         }
         return RemoteViews(context.packageName, layout).apply {
             DinexWidgets.open(context, this, android.R.id.background, null)
             DinexWidgets.bindHeader(context, this, snapshot)
-            // En el tamaño pequeño, la racha no entra junto al nombre.
             if (widthDp < 220) setViewVisibility(R.id.widget_streak, View.GONE)
-            DinexWidgets.bindBudget(this, snapshot)
+            DinexWidgets.bindBudget(context, this, snapshot)
             setTextViewText(R.id.widget_balance, snapshot.balance)
             setTextViewText(R.id.widget_income, snapshot.monthIncome)
             setTextViewText(R.id.widget_expense, snapshot.monthExpense)
             DinexWidgets.open(context, this, R.id.widget_action_expense, DinexQuickAction.EXPENSE)
             DinexWidgets.open(context, this, R.id.widget_action_income, DinexQuickAction.INCOME)
             DinexWidgets.open(context, this, R.id.widget_action_save, DinexQuickAction.SAVE)
-            if (layout == R.layout.dinex_widget_balance_large) bindDetails(context, snapshot, heightDp)
+            if (layout == R.layout.dinex_widget_balance_large) bindDetails(context, snapshot, widthDp, heightDp)
         }
     }
 
-    private fun RemoteViews.bindDetails(context: Context, snapshot: DinexWidgetSnapshot, heightDp: Int) {
+    private fun RemoteViews.bindDetails(context: Context, snapshot: DinexWidgetSnapshot, widthDp: Int, heightDp: Int) {
         setTextViewText(R.id.widget_pill_income_value, snapshot.monthIncome)
         setTextViewText(R.id.widget_pill_expense_value, snapshot.monthExpense)
         setTextViewText(R.id.widget_pill_balance_value, snapshot.monthBalance)
-        setTextColor(R.id.widget_pill_balance_value, if (snapshot.monthBalanceNum >= 0) 0xFF3DD68C.toInt() else 0xFFF28B82.toInt())
-
-        val chartBitmap = renderCashFlowBitmap(snapshot, 600, 240)
+        DinexWidgets.textColor(context, this, R.id.widget_pill_balance_value, if (snapshot.monthBalanceNum >= 0) R.color.dinex_widget_income else R.color.dinex_widget_expense)
+        val chartBitmap = renderCashFlowBitmap(snapshot, (widthDp - 24).coerceAtLeast(120) * 3, CHART_HEIGHT * 3)
         setImageViewBitmap(R.id.widget_cashflow_chart, chartBitmap)
-
-        // Solo se muestran los movimientos que caben sin aplastar el gráfico.
         val rowsThatFit = ((heightDp - DETAILS_BASE_HEIGHT) / RECENT_ROW_HEIGHT).coerceIn(0, DinexWidgets.RecentRows.size)
         val emptyText = if (snapshot.privateMode) R.string.widget_recent_hidden else R.string.widget_recent_none
         setViewVisibility(R.id.widget_recent_heading, if (rowsThatFit > 0) View.VISIBLE else View.GONE)
@@ -92,124 +83,105 @@ class DinexBalanceWidget : DinexWidgetProvider() {
                 setTextViewText(row.title, item.title)
                 setTextViewText(row.detail, item.detail)
                 setTextViewText(row.amount, item.amount)
-                setTextColor(row.amount, if (item.income) 0xFF3DD68C.toInt() else 0xFFF2F5F3.toInt())
+                DinexWidgets.textColor(context, this, row.amount, if (item.income) R.color.dinex_widget_income else R.color.dinex_widget_on_surface)
             }
         }
         DinexWidgets.open(context, this, R.id.widget_cashflow_chart, DinexQuickAction.HISTORY)
     }
-
     private fun renderCashFlowBitmap(snapshot: DinexWidgetSnapshot, width: Int, height: Int): android.graphics.Bitmap {
         val w = if (width > 0) width else 600
         val h = if (height > 0) height else 240
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val gridColor = 0x668A948F.toInt()
+        val incomeColor = 0xFF2FB676.toInt()
+        val expenseColor = 0xFFE5594F.toInt()
+        val lineColor = 0xFF6C70E6.toInt()
+        val mid = h / 2f
+        val reach = mid * 0.82f
+        paint.color = gridColor
+        paint.strokeWidth = 2f
+        paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f, 8f), 0f)
+        canvas.drawLine(0f, mid, w.toFloat(), mid, paint)
+        paint.pathEffect = null
 
         val days = snapshot.cashFlowDays
         if (days.isEmpty()) return bitmap
-
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        val gridColor = 0x22FFFFFF.toInt()
-        val incomeColor = 0xFF3DD68C.toInt()
-        val expenseColor = 0xFFF28B82.toInt()
-        val lineColor = 0xFF818CF8.toInt()
-
-        val mid = h / 2f
-        val reach = mid * 0.85f
-
-        // Línea central
-        paint.color = gridColor
-        paint.strokeWidth = 2f
-        canvas.drawLine(0f, mid, w.toFloat(), mid, paint)
-
         val n = days.size.coerceAtLeast(1)
         val slot = w.toFloat() / n
         val barWidth = (slot * 0.52f).coerceIn(3f, 24f)
-
-        val maxIn = days.maxOfOrNull { it.income } ?: 1.0
-        val maxOut = days.maxOfOrNull { it.expense } ?: 1.0
-        val peak = maxOf(maxIn, maxOut).takeIf { it > 0.0 } ?: 1.0
-
-        val maxRun = days.maxOfOrNull { kotlin.math.abs(it.runningBalance) }?.takeIf { it > 0.0 } ?: 1.0
-
-        // Saldo acumulado
+        val peak = maxOf(days.maxOf { it.income }, days.maxOf { it.expense }).takeIf { it > 0.0 } ?: 1.0
+        val maxRun = days.maxOf { kotlin.math.abs(it.runningBalance) }.takeIf { it > 0.0 } ?: 1.0
         val lastPastIndex = days.indexOfLast { it.dateIso <= snapshot.todayIso }
-        if (lastPastIndex >= 1) {
-            val path = android.graphics.Path()
-            fun getPoint(i: Int): android.graphics.PointF {
-                val cx = slot * i + slot / 2f
-                val y = mid - (days[i].runningBalance.toFloat() / maxRun.toFloat() * reach * 0.7f)
-                return android.graphics.PointF(cx, y)
+        if (lastPastIndex >= 0) {
+            val cx = slot * lastPastIndex + slot / 2f
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = 0x226C70E6
+            canvas.drawRoundRect(cx - slot * 0.45f, 0f, cx + slot * 0.45f, h.toFloat(), slot * 0.3f, slot * 0.3f, paint)
+        }
+        days.forEachIndexed { i, day ->
+            val cx = slot * i + slot / 2f
+            val future = i > lastPastIndex
+            val inH = (day.income / peak * reach).toFloat()
+            val outH = (day.expense / peak * reach).toFloat()
+            paint.style = android.graphics.Paint.Style.FILL
+            if (inH > 0f) {
+                paint.color = if (future) (incomeColor and 0x00FFFFFF) or 0x66000000 else incomeColor
+                canvas.drawRoundRect(cx - barWidth / 2f, mid - inH, cx + barWidth / 2f, mid, barWidth / 2f, barWidth / 2f, paint)
             }
-            val p0 = getPoint(0)
+            if (outH > 0f) {
+                paint.color = if (future) (expenseColor and 0x00FFFFFF) or 0x66000000 else expenseColor
+                canvas.drawRoundRect(cx - barWidth / 2f, mid, cx + barWidth / 2f, mid + outH, barWidth / 2f, barWidth / 2f, paint)
+            }
+        }
+
+        if (lastPastIndex >= 1) {
+            fun point(i: Int) = android.graphics.PointF(
+                slot * i + slot / 2f,
+                mid - (days[i].runningBalance.toFloat() / maxRun.toFloat() * reach * 0.7f),
+            )
+            val path = android.graphics.Path()
+            val p0 = point(0)
             path.moveTo(p0.x, p0.y)
             for (i in 1..lastPastIndex) {
-                val a = getPoint(i - 1)
-                val b = getPoint(i)
+                val a = point(i - 1)
+                val b = point(i)
                 val cx = (a.x + b.x) / 2f
                 path.cubicTo(cx, a.y, cx, b.y, b.x, b.y)
             }
-            val areaPath = android.graphics.Path(path)
-            val lastP = getPoint(lastPastIndex)
-            areaPath.lineTo(lastP.x, mid)
-            areaPath.lineTo(p0.x, mid)
-            areaPath.close()
-
-            paint.style = android.graphics.Paint.Style.FILL
-            paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, mid, 0x28818CF8.toInt(), 0x05818CF8.toInt(), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawPath(areaPath, paint)
-            paint.shader = null
-
             paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = 3f
+            paint.strokeWidth = 4f
+            paint.strokeCap = android.graphics.Paint.Cap.ROUND
             paint.color = lineColor
             paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
             canvas.drawPath(path, paint)
             paint.pathEffect = null
 
-            val pSel = getPoint(lastPastIndex.coerceIn(0, days.lastIndex))
+            val last = point(lastPastIndex)
             paint.style = android.graphics.Paint.Style.FILL
             paint.color = 0xFFFFFFFF.toInt()
-            canvas.drawCircle(pSel.x, pSel.y, 9f, paint)
+            canvas.drawCircle(last.x, last.y, 9f, paint)
             paint.color = lineColor
-            canvas.drawCircle(pSel.x, pSel.y, 5f, paint)
+            canvas.drawCircle(last.x, last.y, 6f, paint)
         }
-
-        // Barras
-        days.forEachIndexed { i, day ->
-            val cx = slot * i + slot / 2f
-            val inH = (day.income / peak * reach).toFloat()
-            val outH = (day.expense / peak * reach).toFloat()
-
-            if (inH > 0f) {
-                paint.style = android.graphics.Paint.Style.FILL
-                paint.color = incomeColor
-                canvas.drawRoundRect(cx - barWidth / 2f, mid - inH, cx + barWidth / 2f, mid, barWidth / 2f, barWidth / 2f, paint)
-            }
-            if (outH > 0f) {
-                paint.style = android.graphics.Paint.Style.FILL
-                paint.color = expenseColor
-                canvas.drawRoundRect(cx - barWidth / 2f, mid, cx + barWidth / 2f, mid + outH, barWidth / 2f, barWidth / 2f, paint)
-            }
-        }
-
         return bitmap
     }
 
-
-
     private companion object {
-        const val DETAILS_BASE_HEIGHT = 260
-        const val RECENT_ROW_HEIGHT = 38
+        const val LARGE_MIN_HEIGHT = 420
+        const val CHART_HEIGHT = 60
+        const val DETAILS_BASE_HEIGHT = 428
+        const val RECENT_ROW_HEIGHT = 56
     }
 }
 
-/** Anillo con lo gastado hoy frente al límite diario. */
 class DinexBudgetWidget : DinexWidgetProvider() {
     override fun build(context: Context, snapshot: DinexWidgetSnapshot, widthDp: Int, heightDp: Int) =
         RemoteViews(context.packageName, if (heightDp >= 185) R.layout.dinex_widget_budget else R.layout.dinex_widget_budget_compact).apply {
             DinexWidgets.open(context, this, android.R.id.background, DinexQuickAction.PLAN)
             DinexWidgets.open(context, this, R.id.widget_action_expense, DinexQuickAction.EXPENSE)
-            DinexWidgets.bindBudget(this, snapshot, compactToday = true)
+            DinexWidgets.bindBudget(context, this, snapshot, compactToday = true)
             setViewVisibility(R.id.widget_today, if (heightDp >= 150) View.VISIBLE else View.GONE)
             val active = if (snapshot.overBudget) R.id.widget_ring_over else R.id.widget_ring
             setViewVisibility(R.id.widget_ring, if (snapshot.overBudget) View.GONE else View.VISIBLE)
@@ -219,14 +191,15 @@ class DinexBudgetWidget : DinexWidgetProvider() {
         }
 }
 
-/** Total ahorrado y las metas más cercanas a cumplirse. */
 class DinexGoalsWidget : DinexWidgetProvider() {
     override fun build(context: Context, snapshot: DinexWidgetSnapshot, widthDp: Int, heightDp: Int) =
         RemoteViews(context.packageName, R.layout.dinex_widget_goals).apply {
             DinexWidgets.open(context, this, android.R.id.background, DinexQuickAction.GOALS)
             DinexWidgets.open(context, this, R.id.widget_action_save, DinexQuickAction.SAVE)
+            DinexWidgets.bindHeader(context, this, snapshot)
             setTextViewText(R.id.widget_savings, snapshot.savings)
             setViewVisibility(R.id.widget_goals_empty, if (snapshot.goals.isEmpty()) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_goals_spacer, if (snapshot.goals.isEmpty()) View.GONE else View.VISIBLE)
             val visibleRows = if (heightDp >= 190) 3 else 2
             DinexWidgets.GoalRows.forEachIndexed { index, row ->
                 val goal = snapshot.goals.getOrNull(index)?.takeIf { index < visibleRows }
@@ -258,17 +231,14 @@ internal object DinexWidgets {
         GoalRow(R.id.widget_goal_1, R.id.widget_goal_name_1, R.id.widget_goal_saved_1, R.id.widget_goal_percent_1, R.id.widget_goal_bar_1),
         GoalRow(R.id.widget_goal_2, R.id.widget_goal_name_2, R.id.widget_goal_saved_2, R.id.widget_goal_percent_2, R.id.widget_goal_bar_2),
     )
-
     fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         listOf(DinexBalanceWidget(), DinexBudgetWidget(), DinexGoalsWidget()).forEach { it.renderAll(context, manager) }
     }
-
     fun signedOut(context: Context) = RemoteViews(context.packageName, R.layout.dinex_widget_signed_out).apply {
         open(context, this, android.R.id.background, null)
     }
 
-    /** Abre la app; con una acción va directo al formulario o a la sección que corresponde. */
     fun open(context: Context, views: RemoteViews, viewId: Int, action: DinexQuickAction?) {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -285,11 +255,18 @@ internal object DinexWidgets {
         setOnClickPendingIntent(R.id.widget_eye, PendingIntent.getBroadcast(context, 100, toggle, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
 
-    fun bindBudget(views: RemoteViews, snapshot: DinexWidgetSnapshot, compactToday: Boolean = false) = with(views) {
+    fun textColor(context: Context, views: RemoteViews, viewId: Int, colorRes: Int) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            views.setColor(viewId, "setTextColor", colorRes)
+        } else {
+            views.setTextColor(viewId, context.getColor(colorRes))
+        }
+    }
+    fun bindBudget(context: Context, views: RemoteViews, snapshot: DinexWidgetSnapshot, compactToday: Boolean = false) = with(views) {
         val today = if (compactToday) "${snapshot.todaySpent} de ${snapshot.dailyLimit}" else "Hoy ${snapshot.todaySpent} de ${snapshot.dailyLimit}"
-        setTextViewText(R.id.widget_today, today)
-        setTextViewText(R.id.widget_status, snapshot.todayStatus)
-        setTextColor(R.id.widget_status, if (snapshot.overBudget) 0xFFF0705A.toInt() else 0xFF3DD68C.toInt())
+        setTextViewText(R.id.widget_today, today.replace("S/ ", "S/ "))
+        setTextViewText(R.id.widget_status, snapshot.todayStatus.replace("S/ ", "S/ "))
+        textColor(context, this, R.id.widget_status, if (snapshot.overBudget) R.color.dinex_widget_expense else R.color.dinex_widget_income)
         setViewVisibility(R.id.widget_budget_bar, if (snapshot.overBudget) View.GONE else View.VISIBLE)
         setViewVisibility(R.id.widget_budget_bar_over, if (snapshot.overBudget) View.VISIBLE else View.GONE)
         setProgressBar(if (snapshot.overBudget) R.id.widget_budget_bar_over else R.id.widget_budget_bar, 100, snapshot.todayPercent.coerceIn(0, 100), false)

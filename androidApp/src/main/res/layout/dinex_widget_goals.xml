@@ -1,55 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint"
-    android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/dinex_widget_background"
-    android:clipToOutline="true"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="13dp"
-    android:paddingBottom="14dp"
-    android:gravity="center_vertical">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_goals_title" android:textColor="#8FA39A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"  />
-            <TextView android:id="@+id/widget_savings" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_balance" android:textColor="#F2F5F3" android:textSize="23sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:layout_marginTop="1dp" />
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/dinex_widget_background" android:clipToOutline="true" android:orientation="vertical" android:paddingStart="@dimen/dinex_widget_padding" android:paddingEnd="@dimen/dinex_widget_padding" android:paddingBottom="@dimen/dinex_widget_padding">
+    <include layout="@layout/dinex_widget_header" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_goals_title" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" />
+            <TextView android:id="@+id/widget_savings" android:layout_width="match_parent" android:layout_height="30dp" android:text="@string/widget_sample_balance" android:textColor="@color/dinex_widget_on_surface" android:textSize="26sp" android:maxLines="1" android:gravity="center_vertical" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="26sp" android:autoSizeStepGranularity="1sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/widget_action_save" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/dinex_widget_button_primary" android:gravity="center" android:orientation="horizontal" android:paddingStart="11dp" android:paddingEnd="13dp">
-            <ImageView android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_widget_plus" android:tint="#07130E" android:contentDescription="@null" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="@string/widget_save" android:textColor="#07130E" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+        <LinearLayout android:id="@+id/widget_action_save" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="8dp" android:background="@drawable/dinex_widget_button_primary" android:gravity="center" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_widget_plus" android:tint="@color/dinex_widget_on_primary" android:contentDescription="@null" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="@string/widget_save" android:textColor="@color/dinex_widget_on_primary" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>
     </LinearLayout>
-    <FrameLayout android:layout_width="match_parent" android:layout_height="11dp" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#22FFFFFF" />
-    <TextView android:id="@+id/widget_goals_empty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_goals_empty" android:textColor="#B9C7C0" android:textSize="12sp"  android:ellipsize="end" android:layout_marginTop="12dp" android:maxLines="2" android:visibility="gone" />
-    <LinearLayout android:id="@+id/widget_goal_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:id="@+id/widget_goal_name_0" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:layout_weight="1" />
-            <TextView android:id="@+id/widget_goal_saved_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="#8FA39A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" android:layout_marginStart="8dp" />
-            <TextView android:id="@+id/widget_goal_percent_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40%" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:layout_marginStart="10dp" android:gravity="end" android:minWidth="34dp" />
-        </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp">
-            <ProgressBar android:id="@+id/widget_goal_bar_0" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:minHeight="4dp" android:maxHeight="4dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress"  />
+    <TextView android:id="@+id/widget_goals_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:drawableTop="@drawable/dinex_widget_empty_piggy" android:drawablePadding="8dp" android:text="@string/widget_goals_empty" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="13sp" android:maxLines="2" android:visibility="gone" />
+    <LinearLayout android:id="@+id/widget_goal_0" android:layout_width="match_parent" android:layout_height="43dp" android:layout_marginTop="6dp" android:background="@drawable/dinex_widget_row" android:paddingStart="8dp" android:paddingEnd="12dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <FrameLayout android:layout_width="32dp" android:layout_height="32dp" android:background="@drawable/dinex_widget_primary_chip">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_piggy" android:tint="@color/dinex_widget_primary" android:contentDescription="@null" />
         </FrameLayout>
-    </LinearLayout><LinearLayout android:id="@+id/widget_goal_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:id="@+id/widget_goal_name_1" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:layout_weight="1" />
-            <TextView android:id="@+id/widget_goal_saved_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="#8FA39A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" android:layout_marginStart="8dp" />
-            <TextView android:id="@+id/widget_goal_percent_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40%" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:layout_marginStart="10dp" android:gravity="end" android:minWidth="34dp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_name_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="@color/dinex_widget_on_surface" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" />
+            <ProgressBar android:id="@+id/widget_goal_bar_0" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:minHeight="6dp" android:maxHeight="6dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress" />
         </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp">
-            <ProgressBar android:id="@+id/widget_goal_bar_1" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:minHeight="4dp" android:maxHeight="4dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress"  />
-        </FrameLayout>
-    </LinearLayout><LinearLayout android:id="@+id/widget_goal_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:id="@+id/widget_goal_name_2" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:layout_weight="1" />
-            <TextView android:id="@+id/widget_goal_saved_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="#8FA39A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" android:layout_marginStart="8dp" />
-            <TextView android:id="@+id/widget_goal_percent_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40%" android:textColor="#F2F5F3" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:layout_marginStart="10dp" android:gravity="end" android:minWidth="34dp" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_saved_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" />
+            <TextView android:id="@+id/widget_goal_percent_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/dinex_widget_percent_pill" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:text="40%" android:textColor="@color/dinex_widget_primary" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" />
         </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp">
-            <ProgressBar android:id="@+id/widget_goal_bar_2" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:minHeight="4dp" android:maxHeight="4dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress"  />
-        </FrameLayout>
     </LinearLayout>
+    <LinearLayout android:id="@+id/widget_goal_1" android:layout_width="match_parent" android:layout_height="43dp" android:layout_marginTop="6dp" android:background="@drawable/dinex_widget_row" android:paddingStart="8dp" android:paddingEnd="12dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <FrameLayout android:layout_width="32dp" android:layout_height="32dp" android:background="@drawable/dinex_widget_primary_chip">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_piggy" android:tint="@color/dinex_widget_primary" android:contentDescription="@null" />
+        </FrameLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_name_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="@color/dinex_widget_on_surface" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" />
+            <ProgressBar android:id="@+id/widget_goal_bar_1" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:minHeight="6dp" android:maxHeight="6dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_saved_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" />
+            <TextView android:id="@+id/widget_goal_percent_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/dinex_widget_percent_pill" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:text="40%" android:textColor="@color/dinex_widget_primary" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_goal_2" android:layout_width="match_parent" android:layout_height="43dp" android:layout_marginTop="6dp" android:background="@drawable/dinex_widget_row" android:paddingStart="8dp" android:paddingEnd="12dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+        <FrameLayout android:layout_width="32dp" android:layout_height="32dp" android:background="@drawable/dinex_widget_primary_chip">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_piggy" android:tint="@color/dinex_widget_primary" android:contentDescription="@null" />
+        </FrameLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_name_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_sample_goal" android:textColor="@color/dinex_widget_on_surface" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" />
+            <ProgressBar android:id="@+id/widget_goal_bar_2" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:minHeight="6dp" android:maxHeight="6dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end" android:orientation="vertical">
+            <TextView android:id="@+id/widget_goal_saved_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_expense" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" />
+            <TextView android:id="@+id/widget_goal_percent_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/dinex_widget_percent_pill" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:text="40%" android:textColor="@color/dinex_widget_primary" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:id="@+id/widget_goals_spacer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
 </LinearLayout>

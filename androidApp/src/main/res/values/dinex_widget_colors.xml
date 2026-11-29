@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dinex_widget_bg">#F3FAF6</color>
+    <color name="dinex_widget_surface">#DDEFE5</color>
+    <color name="dinex_widget_surface_high">#E3EAE7</color>
+    <color name="dinex_widget_on_surface">#171D1B</color>
+    <color name="dinex_widget_on_surface_variant">#3F4946</color>
+    <color name="dinex_widget_outline">#1F000000</color>
+    <color name="dinex_widget_primary">#0F7A4C</color>
+    <color name="dinex_widget_primary_container">#C9EBD8</color>
+    <color name="dinex_widget_income_container">#D3F0E0</color>
+    <color name="dinex_widget_expense_container">#F9DEDC</color>
+    <color name="dinex_widget_on_primary">#FFFFFF</color>
+    <color name="dinex_widget_income">#0F7A4C</color>
+    <color name="dinex_widget_expense">#B3261E</color>
+    <color name="dinex_widget_warning">#B26A00</color>
+    <color name="dinex_widget_chart_line">#5B5FC7</color>
+    <color name="dinex_widget_chart_grid">#33171D1B</color>
+</resources>

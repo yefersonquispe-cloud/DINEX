@@ -1,23 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint"
-    android:id="@android:id/background"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/dinex_widget_background"
-    android:clipToOutline="true"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="13dp"
-    android:paddingBottom="14dp">
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/dinex_widget_background" android:clipToOutline="true"
+    android:orientation="vertical" android:paddingStart="@dimen/dinex_widget_padding"
+    android:paddingEnd="@dimen/dinex_widget_padding" android:paddingTop="6dp"
+    android:paddingBottom="@dimen/dinex_widget_padding">
     <include layout="@layout/dinex_widget_header" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_available" android:textColor="#8FA39A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"  />
-    <TextView android:id="@+id/widget_balance" android:layout_width="match_parent" android:layout_height="38dp" android:text="@string/widget_sample_balance" android:textColor="#F2F5F3" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:maxLines="1" android:gravity="center_vertical" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="1sp" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-    <TextView android:id="@+id/widget_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_status" android:textColor="#3DD68C" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum"  />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp">
-        <ProgressBar android:id="@+id/widget_budget_bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:minHeight="4dp" android:maxHeight="4dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress"  />
-        <ProgressBar android:id="@+id/widget_budget_bar_over" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:minHeight="4dp" android:maxHeight="4dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress_over" android:visibility="gone" />
-    </FrameLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="14dp" android:includeFontPadding="false" android:text="@string/widget_available" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" />
+    <TextView android:id="@+id/widget_balance" android:layout_width="match_parent" android:layout_height="24dp" android:text="@string/widget_sample_balance" android:textColor="@color/dinex_widget_on_surface" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:maxLines="1" android:gravity="center_vertical" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="26sp" android:autoSizeStepGranularity="1sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="vertical">
+        <TextView android:id="@+id/widget_today" android:layout_width="match_parent" android:layout_height="15dp" android:text="@string/widget_sample_today" android:textColor="@color/dinex_widget_on_surface_variant" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" />
+        <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="15dp" android:text="@string/widget_sample_status" android:textColor="@color/dinex_widget_income" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp">
+            <ProgressBar android:id="@+id/widget_budget_bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:minHeight="6dp" android:maxHeight="6dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress" />
+            <ProgressBar android:id="@+id/widget_budget_bar_over" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:minHeight="6dp" android:maxHeight="6dp" android:max="100" android:progress="40" android:indeterminate="false" android:progressDrawable="@drawable/dinex_widget_progress_over" android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <FrameLayout android:id="@+id/widget_action_expense" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:background="@drawable/dinex_widget_button_primary" android:contentDescription="@string/widget_expense">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_minus" android:tint="@color/dinex_widget_on_primary" android:contentDescription="@null" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="4dp" android:layout_height="1dp" />
+        <FrameLayout android:id="@+id/widget_action_income" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:background="@drawable/dinex_widget_button" android:contentDescription="@string/widget_income">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_plus" android:tint="@color/dinex_widget_on_surface" android:contentDescription="@null" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="4dp" android:layout_height="1dp" />
+        <FrameLayout android:id="@+id/widget_action_save" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:background="@drawable/dinex_widget_button" android:contentDescription="@string/widget_save">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_widget_coin" android:tint="@color/dinex_widget_on_surface" android:contentDescription="@null" />
+        </FrameLayout>
+    </LinearLayout>
 </LinearLayout>

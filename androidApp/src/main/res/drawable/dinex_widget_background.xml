@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="22dp" />
-    <solid android:color="#0F1613" />
-    <stroke android:width="1dp" android:color="#22FFFFFF" />
+    <corners android:radius="@dimen/dinex_widget_radius" />
+    <solid android:color="@color/dinex_widget_bg" />
+    <stroke android:width="1dp" android:color="@color/dinex_widget_outline" />
 </shape>

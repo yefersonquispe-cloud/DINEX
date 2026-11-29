@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_sign_in_action">Entrar a Dinex</string>
+    <string name="widget_cashflow_heading">Pulso del dinero</string>
+    <string name="widget_ring_used">usado</string>
+</resources>
