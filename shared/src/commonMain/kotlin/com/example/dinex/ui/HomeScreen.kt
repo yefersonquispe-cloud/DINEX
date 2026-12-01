@@ -212,41 +212,63 @@ internal fun RetoTemporada(temporada: Temporada?, cerrar: () -> Unit, crearMeta:
     val fondo = remember(paleta) { Brush.linearGradient(paleta.fondo) }
     val borde = remember(paleta) { Brush.linearGradient(paleta.borde) }
     val boton = remember(paleta) { Brush.horizontalGradient(paleta.boton) }
+    val subtitulo = t(datos.second).let {
+        if (temporada == Temporada.CUMPLEANOS && it == datos.second) {
+            it.replace(" también merece ", " también\nmerece ")
+        } else it
+    }
     Box(Modifier.fillMaxWidth().clip(forma).background(fondo).border(1.dp, borde, forma)) {
         RetoAdorno(temporada, paleta, Modifier.fillMaxWidth().height(30.dp).align(Alignment.TopCenter))
-        // Diseño compacto: emblema a la izquierda, textos al lado y el botón abajo.
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RetoEmblema(temporada, paleta, 54.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f).padding(end = 26.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // El encabezado empieza debajo del adorno y deja espacio para cerrar.
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RetoEmblema(temporada, paleta, 46.dp)
+                Spacer(Modifier.width(6.dp))
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(t("RETO DE TEMPORADA"), color = paleta.acento, fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, maxLines = 1)
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, maxLines = 1, textAlign = TextAlign.Center)
                     Text(t(datos.first), color = paleta.titulo, fontSize = 17.sp, lineHeight = 21.sp,
-                        fontWeight = FontWeight.ExtraBold)
-                    Text(t(datos.second), color = paleta.subtitulo, fontSize = 12.sp, lineHeight = 16.sp)
+                        fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                }
+                Box(
+                    Modifier.size(40.dp)
+                        .clickable(onClickLabel = t("Cerrar reto"), onClick = cerrar)
+                        .semantics { contentDescription = t("Cerrar reto") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape)
+                            .background(paleta.acento.copy(alpha = if (oscuro) .18f else .10f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("×", color = paleta.acento, fontSize = 18.sp, lineHeight = 18.sp)
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(subtitulo, modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
+                color = paleta.subtitulo, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { if (datos.third.isBlank()) verAnalisis() else crearMeta(datos.third) },
-                modifier = Modifier.fillMaxWidth().height(40.dp).background(boton, CircleShape),
+                modifier = Modifier.widthIn(max = 292.dp).fillMaxWidth().padding(horizontal = 16.dp)
+                    .height(40.dp).background(boton, CircleShape),
                 shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 Text(t(if (datos.third.isBlank()) "Ver análisis" else "Crear meta"),
                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-        }
-        // La × va un poco hacia adentro para que no choque con la esquina de la tarjeta.
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).size(28.dp)
-                .clip(CircleShape).background(paleta.acento.copy(alpha = if (oscuro) .18f else .10f))
-                .clickable(onClickLabel = t("Cerrar reto"), onClick = cerrar)
-                .semantics { contentDescription = t("Cerrar reto") },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("×", color = paleta.acento, fontSize = 18.sp, lineHeight = 18.sp)
         }
     }
 }
