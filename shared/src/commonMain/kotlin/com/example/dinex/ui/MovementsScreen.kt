@@ -82,8 +82,10 @@ internal fun HistoryPage(movements: List<Movement>, onAdd: () -> Unit, onDelete:
             item { MovementTypeSwitch(filter) { filter = it } }
             item {
                 val anyFilter = categoryFilter != "Todas" || methodFilter != "Todos" || dayFilter != "Todos"
+                // Los filtros quedan centrados; si no entran, se deslizan de lado.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MovementFilterMenu("Categoría", categoryFilter, "Todas", categoryOptions) { categoryFilter = it }
@@ -94,6 +96,7 @@ internal fun HistoryPage(movements: List<Movement>, onAdd: () -> Unit, onDelete:
                             categoryFilter = "Todas"; methodFilter = "Todos"; dayFilter = "Todos"
                         }.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
+                }
                 }
             }
             if (visible.isEmpty()) {
@@ -110,7 +113,20 @@ internal fun HistoryPage(movements: List<Movement>, onAdd: () -> Unit, onDelete:
             } else {
                 item {
                     DinexCard {
-                        Text(if (visible.size == 1) t("1 movimiento") else t("{0} movimientos", visible.size), color = Gray, fontSize = 12.sp)
+                        // Número grande y palabra en Manrope, otra letra para que el contador destaque.
+                        val manrope = manropeFamily()
+                        val palabra = if (visible.size == 1) t("movimiento") else t("movimientos")
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = GreenDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold))
+                                append(visible.size.toString())
+                                pop()
+                                append("  ")
+                                append(palabra)
+                            },
+                            color = Night, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = manrope,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
                 items(visible, key = { it.id }) { movement ->
