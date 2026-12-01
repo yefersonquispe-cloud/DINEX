@@ -55,6 +55,7 @@ internal fun ImportMovementsDialog(existing: List<Movement>, onDismiss: () -> Un
     )
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() }, containerColor = Card, shape = RoundedCornerShape(RadiusLg),
+        modifier = Modifier.dinexImePadding(),
         title = { Text(t("Importar movimientos"), fontWeight = FontWeight.Bold, color = Night) },
         text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(t("Abre tu Excel o CSV de Yape, Plin o tu banco. Revisa la vista previa y confirma qué vas a registrar."), color = Gray, fontSize = 14.sp)
@@ -105,6 +106,7 @@ internal fun ExportReportDialog(movements: List<Movement>, owner: String, onDism
     }, onError = { busy = false; error = it })
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() }, containerColor = Card, shape = RoundedCornerShape(RadiusLg),
+        modifier = Modifier.dinexImePadding(),
         title = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(t("Exportar reporte"), fontWeight = FontWeight.Bold, color = Night, textAlign = TextAlign.Center)

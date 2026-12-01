@@ -63,7 +63,8 @@ internal fun InsightsPage(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(!weekly, { weekly = false }, label = { Text(t("Mensual")) })
                     FilterChip(weekly, { weekly = true }, label = { Text(t("Últimos 7 días")) })
                     TextButton(onClick = onExport) { Text(t("Exportar")) }

@@ -205,6 +205,7 @@ internal fun CategoryBudgetEditorDialog(
     val income = suggestions.values.sum()
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dinexImePadding(),
         title = { Text(t("Ajustar presupuestos"), color = Night) },
         text = {
             Column(Modifier.heightIn(max = 390.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
