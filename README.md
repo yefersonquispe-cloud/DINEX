@@ -190,7 +190,7 @@ Para ejecutar las pruebas de la lógica compartida en Android:
 
 ## Equipo y desarrollo
 
-Proyecto académico desarrollado por estudiantes de **Diseño y Desarrollo de Software de Tecsup Arequipa**, periodo **2026-2**, con trabajo organizado bajo Scrum. El historial del repositorio supera los 100 commits y emplea mensajes convencionales en español.
+DINEX es nuestro proyecto de la carrera de **Diseño y Desarrollo de Software** en **Tecsup Arequipa** (2026-2). Lo desarrollamos en equipo y nos organizamos por sprints con Scrum.
 
 | Integrante | Rol |
 | --- | --- |
