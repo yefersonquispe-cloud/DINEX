@@ -115,6 +115,17 @@ internal class DinexViewModel(
             resumeJob = viewModelScope.launch { resumeCloud(email) }
         }
     }
+    fun birthdayDeferredDay(): Int? = value.email?.let(repository::birthdayDeferredDay)
+    fun birthdayShownDay(): Int? = value.email?.let(repository::birthdayShownDay)
+    fun deferBirthday() { value.email?.let { repository.deferBirthday(it) } }
+    fun markBirthdayShown() { value.email?.let { repository.markBirthdayShown(it) } }
+    fun challengeClosedDay(theme: String): Int? = value.email?.let { repository.challengeClosedDay(it, theme) }
+    fun closeChallenge(theme: String) { value.email?.let { repository.closeChallenge(it, theme) } }
+    fun setBirthDate(date: String) {
+        if (date.isNotBlank() && !com.example.dinex.ui.temporada.nacimientoValido(
+                com.example.dinex.ui.temporada.leerNacimiento(date) ?: return, civilDateFromEpochDays())) return
+        persist(value.data.copy(birthDate = date))
+    }
 
     /** Consultas a Dinex IA que le quedan hoy a la cuenta activa (máximo [DAILY_AI_QUERIES]). */
     override fun aiQueriesLeft(): Int = value.email?.let { (DAILY_AI_QUERIES - repository.aiQueriesToday(it)).coerceAtLeast(0) } ?: 0

@@ -1,5 +1,6 @@
 package com.example.dinex
 
+import com.example.dinex.ui.temporada.marcoTemporada
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.animation.animateColorAsState
@@ -133,7 +134,7 @@ internal fun DinexCard(
             vibrant -> .06f
             else -> .02f
         }
-        Column(Modifier.fillMaxWidth().background(lerp(bg, accent, tint)).padding(if (vibrant) 22.dp else 18.dp), content = content)
+        Column(Modifier.fillMaxWidth().background(lerp(bg, accent, tint)).marcoTemporada(RadiusLg).padding(if (vibrant) 22.dp else 18.dp), content = content)
     }
 }
 

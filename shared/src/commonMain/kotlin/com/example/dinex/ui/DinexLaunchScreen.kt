@@ -40,6 +40,19 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.LucesNavidad
+import com.example.dinex.ui.temporada.NevadaNavidad
+import com.example.dinex.ui.temporada.BanderinesHalloween
+import com.example.dinex.ui.temporada.MurcielagosHalloween
+import com.example.dinex.ui.temporada.CorazonesValentin
+import com.example.dinex.ui.temporada.GuirnaldaValentin
+import com.example.dinex.ui.temporada.BanderinesPatrios
+import com.example.dinex.ui.temporada.BurbujasVerano
+import com.example.dinex.ui.temporada.OlasVerano
+import com.example.dinex.ui.temporada.ConfetiPatrio
+import com.example.dinex.ui.temporada.FondoFestejoPatrio
 
 // Línea de tiempo de la entrada, en milisegundos.
 private const val TraceStart = 60f
@@ -120,6 +133,7 @@ internal fun DinexLaunchScreen(
     }
     val shape = remember { WalletShape() }
     val t = timeline
+    val temporada = LocalDinexTemporada.current
 
     BoxWithConstraints(Modifier.fillMaxSize().background(LaunchInk)) {
         val logoSize = minOf(maxWidth, maxHeight) * .42f
@@ -129,6 +143,31 @@ internal fun DinexLaunchScreen(
         Canvas(
             Modifier.fillMaxSize().semantics { contentDescription = "Dinex. Tu dinero, con propósito."; heading() },
         ) { drawLaunchScene(shape, t, rise, logo.toPx(), liftDp.toPx()) }
+        when (temporada) {
+            Temporada.NAVIDAD -> {
+                NevadaNavidad(Modifier.fillMaxSize(), colorCopo = Color.White)
+                LucesNavidad(Modifier.fillMaxWidth().statusBarsPadding().height(18.dp))
+            }
+            Temporada.SAN_VALENTIN -> {
+                CorazonesValentin(Modifier.fillMaxSize())
+                GuirnaldaValentin(Modifier.fillMaxWidth().statusBarsPadding().height(18.dp))
+            }
+            Temporada.HALLOWEEN -> {
+                MurcielagosHalloween(Modifier.fillMaxSize(), claroSobreOscuro = true)
+                BanderinesHalloween(Modifier.fillMaxWidth().statusBarsPadding().height(18.dp))
+            }
+            Temporada.FIESTAS_PATRIAS -> {
+                ConfetiPatrio(Modifier.fillMaxSize())
+                FondoFestejoPatrio(Modifier.fillMaxSize())
+                BanderinesPatrios(Modifier.fillMaxWidth().statusBarsPadding().height(18.dp))
+            }
+            Temporada.VERANO -> {
+                BurbujasVerano(Modifier.fillMaxSize())
+                OlasVerano(Modifier.fillMaxWidth().statusBarsPadding().height(18.dp))
+            }
+            Temporada.CUMPLEANOS -> Unit
+            null -> Unit
+        }
 
         // Nombre y lema, debajo del logo.
         val textOut = 1f - t.between(HoldEnd, HoldEnd + 170f)
@@ -157,7 +196,16 @@ internal fun DinexLaunchScreen(
             )
             val tagline = easeOut(t.between(RiseStart + 480f, RiseStart + 900f))
             Text(
-                "Tu dinero, con propósito.", color = Color.White.copy(alpha = .68f), fontSize = 15.sp, textAlign = TextAlign.Center,
+                when (temporada) {
+                    Temporada.NAVIDAD -> com.example.dinex.t("¡Felices fiestas! Tu dinero, con propósito.")
+                    Temporada.SAN_VALENTIN -> com.example.dinex.t("¡Feliz San Valentín! Tu dinero, con propósito.")
+                    Temporada.HALLOWEEN -> com.example.dinex.t("¡Feliz Halloween! Tu dinero, con propósito.")
+                    Temporada.FIESTAS_PATRIAS -> com.example.dinex.t("¡Felices Fiestas Patrias! Tu dinero, con propósito.")
+                    Temporada.VERANO -> com.example.dinex.t("¡Feliz verano! Tu dinero, con propósito.")
+                    Temporada.CUMPLEANOS -> com.example.dinex.t("¡Hoy es tu día!")
+                    null -> "Tu dinero, con propósito."
+                },
+                color = Color.White.copy(alpha = .68f), fontSize = 15.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp).graphicsLayer { alpha = tagline * textOut; translationY = (1f - tagline) * 10.dp.toPx() },
             )
         }

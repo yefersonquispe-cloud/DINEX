@@ -25,6 +25,7 @@ internal data class FinancialData(
     val goals: List<SavingsGoal> = emptyList(),
     val nextGoalId: Int = 1,
     val yupay: YupaySettings = YupaySettings(),
+    val birthDate: String = "",
 )
 
 internal data class SavingsGoal(val id: Int, val name: String, val target: Double, val saved: Double = 0.0, val artwork: String = "")
@@ -135,6 +136,12 @@ internal class DinexRepository(
     fun setWidgetPrivate(value: Boolean) = store.put("widget_private", value.toString())
     fun profilePhoto(email: String): String = store.get("avatar:${email.trim().lowercase()}").orEmpty()
     fun setProfilePhoto(email: String, encoded: String?) = store.put("avatar:${email.trim().lowercase()}", encoded)
+    fun birthdayDeferredDay(email: String): Int? = store.get("birthday_deferred:${email.trim().lowercase()}")?.toIntOrNull()
+    fun deferBirthday(email: String, day: Int = currentDayIndex()) = store.put("birthday_deferred:${email.trim().lowercase()}", day.toString())
+    fun birthdayShownDay(email: String): Int? = store.get("birthday_shown:${email.trim().lowercase()}")?.toIntOrNull()
+    fun markBirthdayShown(email: String, day: Int = currentDayIndex()) = store.put("birthday_shown:${email.trim().lowercase()}", day.toString())
+    fun challengeClosedDay(email: String, theme: String): Int? = store.get("challenge_closed:${email.trim().lowercase()}:$theme")?.toIntOrNull()
+    fun closeChallenge(email: String, theme: String, day: Int = currentDayIndex()) = store.put("challenge_closed:${email.trim().lowercase()}:$theme", day.toString())
 
     private fun profileKey(email: String) = "profile:" + email.trim().lowercase()
 }
@@ -182,13 +189,13 @@ private fun unpackFields(raw: String?): List<String>? {
 }
 
 internal fun packProfile(data: FinancialData): String = packFields(listOf(
-    "4", encodeMovements(data.movements), encodeReminders(data.reminders),
+    "5", encodeMovements(data.movements), encodeReminders(data.reminders),
     data.savings.toString(), data.streak.toString(), data.streakDay?.toString().orEmpty(),
     data.goalName, data.goalTarget.toString(), data.dailyLimit.toString(),
     data.onboardingCompleted.toString(),
     packFields(data.categoryBudgets.entries.flatMap { listOf(it.key, it.value.toString()) } + packYupay(data.yupay)), data.goalArtwork,
     packFields(data.goals.map { packFields(listOf(it.id.toString(), it.name, it.target.toString(), it.saved.toString(), it.artwork)) }),
-    data.nextGoalId.toString(),
+    data.nextGoalId.toString(), data.birthDate,
 ))
 
 internal fun unpackProfile(raw: String?): FinancialData = unpackProfileOrNull(raw) ?: FinancialData()
@@ -203,7 +210,7 @@ private fun List<Movement>.withUniqueIds(): List<Movement> {
 /** null cuando el texto no es un perfil válido (por ejemplo, datos dañados en la nube). */
 internal fun unpackProfileOrNull(raw: String?): FinancialData? {
     val fields = unpackFields(raw) ?: return null
-    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4")) return null
+    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4") && !(fields.size == 15 && fields[0] == "5")) return null
     return FinancialData(
         movements = decodeMovements(fields[1]).withUniqueIds(),
         reminders = decodeReminders(fields[2]),
@@ -228,6 +235,7 @@ internal fun unpackProfileOrNull(raw: String?): FinancialData? {
         }.distinctBy { it.id },
         nextGoalId = fields.getOrNull(13)?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         yupay = unpackYupay(fields.getOrNull(10)),
+        birthDate = fields.getOrNull(14).orEmpty(),
     )
 }
 

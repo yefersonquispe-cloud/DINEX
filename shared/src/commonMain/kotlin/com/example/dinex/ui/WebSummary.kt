@@ -38,6 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.GuirnaldaCumpleanos
+import com.example.dinex.ui.temporada.textoCuentaNavidad
+import com.example.dinex.ui.temporada.textoCuentaSanValentin
+import com.example.dinex.ui.temporada.textoCuentaHalloween
+import com.example.dinex.ui.temporada.textoCuentaFiestasPatrias
+import com.example.dinex.ui.temporada.textoCuentaVerano
+import com.example.dinex.ui.temporada.coloresTarjeta
 
 // ═══════════════════════════════════════════════════════════════════════════
 // RESUMEN: saldo con su evolución, salud financiera, indicadores del mes,
@@ -54,12 +63,34 @@ internal fun SummaryPage(data: FinancialData, health: FinancialHealth, actions: 
     val current = history.last()
     val previous = history[history.size - 2]
     val available = data.availableBalance()
+    val temporada = LocalDinexTemporada.current
     PageFrame {
+        if (temporada == Temporada.CUMPLEANOS) {
+            GuirnaldaCumpleanos(Modifier.fillMaxWidth().height(17.dp))
+            Text(t("¡Hoy es tu día!"), color = W.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        } else if (temporada != null) {
+            val (clave, dias) = when (temporada) {
+                Temporada.NAVIDAD -> textoCuentaNavidad(today.year, today.month, today.day)
+                Temporada.SAN_VALENTIN -> textoCuentaSanValentin(today.year, today.month, today.day)
+                Temporada.HALLOWEEN -> textoCuentaHalloween(today.year, today.month, today.day)
+                Temporada.FIESTAS_PATRIAS -> textoCuentaFiestasPatrias(today.year, today.month, today.day)
+                Temporada.VERANO -> textoCuentaVerano(today.year, today.month, today.day)
+                Temporada.CUMPLEANOS -> "¡Hoy es tu día!" to null
+            }
+            Text(if (dias == null) t(clave) else t(clave, dias),
+                modifier = Modifier.clip(CircleShape).background(W.brandSoft).padding(horizontal = 12.dp, vertical = 7.dp),
+                color = W.brand, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
         Columns(ratio = 1.6f, left = { stretch ->
             BalanceHero(available, current, data.savings, month, today, actions, stretch)
         }, right = { stretch ->
             HealthCard(health, stretch) { onNavigate(WebPage.TIPS) }
         })
+        if (temporada != null && !actions.isSeasonalChallengeClosed(temporada.name)) {
+            Columns(ratio = 1.6f, equalHeight = false, left = {
+                RetoTemporada(temporada, { actions.onCloseSeasonalChallenge(temporada.name) }, actions.onSeasonalGoal) { onNavigate(WebPage.ANALYSIS) }
+            }, right = { })
+        }
         KpiRow(history, today)
         Columns(ratio = 1.6f, left = { stretch ->
             CashFlowCard(movements, today, previous, stretch)
@@ -85,6 +116,7 @@ internal fun SummaryPage(data: FinancialData, health: FinancialHealth, actions: 
 
 @Composable
 private fun BalanceHero(available: Double, current: MonthTotals, savings: Double, month: List<Movement>, today: DinexDate, actions: WebActions, modifier: Modifier) {
+    val colores = if (LocalDinexTemporada.current == Temporada.CUMPLEANOS) coloresTarjeta(Temporada.CUMPLEANOS, DinexThemeState.dark).base else W.hero
     // Saldo al final de cada día del mes: se parte del saldo de hoy y se descuenta lo que pasó después.
     val points = remember(month, available) {
         val net = month.sumOf { if (it.income) it.amount else -it.amount }
@@ -93,7 +125,7 @@ private fun BalanceHero(available: Double, current: MonthTotals, savings: Double
     }
     Column(
         modifier.fillMaxWidth().dinexEntrance().clip(WebCardShape)
-            .background(Brush.linearGradient(W.hero))
+            .background(Brush.linearGradient(colores))
             .drawBehind {
                 drawCircle(Brush.radialGradient(listOf(W.lime.copy(alpha = .20f), Color.Transparent), Offset(size.width * .95f, 0f), size.height * .9f), size.height * .9f, Offset(size.width * .95f, 0f))
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF2E8B57).copy(alpha = .25f), Color.Transparent), Offset(0f, size.height), size.height * .8f), size.height * .8f, Offset(0f, size.height))

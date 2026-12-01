@@ -2,6 +2,7 @@
 
 package com.example.dinex
 
+import com.example.dinex.ui.temporada.marcoTemporada
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -144,6 +145,9 @@ internal class WebActions(
     val onResolveReminder: (PaymentReminder) -> Unit,
     val onProfile: () -> Unit,
     val onYupay: () -> Unit,
+    val onSeasonalGoal: (String) -> Unit = {},
+    val onCloseSeasonalChallenge: (String) -> Unit = {},
+    val isSeasonalChallengeClosed: (String) -> Boolean = { false },
 )
 
 // ---------------------------------------------------------------- Paleta y tipografía
@@ -842,7 +846,7 @@ internal fun WCard(modifier: Modifier = Modifier, padding: Dp = 22.dp, content: 
         modifier.dinexEntrance().graphicsLayer { translationY = -lift * 3.dp.toPx() }
             .shadow((2 + lift * 16).dp, WebCardShape, ambientColor = W.forest.copy(alpha = .12f), spotColor = W.forest.copy(alpha = .12f))
             .hoverable(interaction).clip(WebCardShape).background(W.surface)
-            .border(1.dp, lerp(W.line, W.brand, lift * .4f), WebCardShape).padding(padding),
+            .border(1.dp, lerp(W.line, W.brand, lift * .4f), WebCardShape).marcoTemporada(22.dp).padding(padding),
         content = content,
     )
 }

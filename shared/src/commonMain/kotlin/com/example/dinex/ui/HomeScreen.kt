@@ -38,7 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +61,27 @@ import androidx.compose.ui.text.TextStyle
 import kotlin.math.sin
 import dinex.shared.generated.resources.Res
 import dinex.shared.generated.resources.dinex_mascot_ai
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.SaludoNavidad
+import com.example.dinex.ui.temporada.SaludoSanValentin
+import com.example.dinex.ui.temporada.SaludoHalloween
+import com.example.dinex.ui.temporada.SaludoFiestasPatrias
+import com.example.dinex.ui.temporada.SaludoVerano
+import com.example.dinex.ui.temporada.marcoTemporada
+import com.example.dinex.ui.temporada.adornoSandiaVerano
+import com.example.dinex.ui.temporada.coloresTarjeta
+import com.example.dinex.ui.temporada.decoracionTarjeta
+import com.example.dinex.ui.temporada.adornoMunecoNieveNavidad
+import com.example.dinex.ui.temporada.adornoCartaValentin
+import com.example.dinex.ui.temporada.adornoFantasmaHalloween
+import com.example.dinex.ui.temporada.adornoSerpentinaPatria
+import com.example.dinex.ui.temporada.GuirnaldaCumpleanos
+
+private data class RetoPaleta(
+    val fondo: List<Color>, val borde: List<Color>, val boton: List<Color>,
+    val acento: Color, val segundo: Color, val titulo: Color, val subtitulo: Color,
+)
 
 @Composable
 internal fun HomePage(
@@ -76,6 +100,10 @@ internal fun HomePage(
     notificationsSupported: Boolean = false,
     notificationsEnabled: Boolean = true,
     onEnableNotifications: () -> Unit = {},
+    seasonalChallengeClosed: Boolean = false,
+    onCloseSeasonalChallenge: () -> Unit = {},
+    onSeasonalGoal: (String) -> Unit = {},
+    onSeasonalAnalysis: () -> Unit = {},
 ) {
     val income = movements.asSequence().filter { it.income }.sumOf { it.amount }
     val expenses = movements.asSequence().filterNot { it.income }.sumOf { it.amount }
@@ -93,7 +121,18 @@ internal fun HomePage(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                DinexPageHeading(currentMonthYearLabel(), "Tu dinero, con propósito.", "Cada movimiento cuenta. Dale forma a tu próximo objetivo.")
+                when (LocalDinexTemporada.current) {
+                    Temporada.NAVIDAD -> SaludoNavidad()
+                    Temporada.SAN_VALENTIN -> SaludoSanValentin()
+                    Temporada.HALLOWEEN -> SaludoHalloween()
+                    Temporada.FIESTAS_PATRIAS -> SaludoFiestasPatrias()
+                    Temporada.VERANO -> SaludoVerano()
+                    Temporada.CUMPLEANOS -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GuirnaldaCumpleanos(Modifier.fillMaxWidth().height(17.dp))
+                        DinexPageHeading(t("CUMPLEAÑOS"), t("¡Hoy es tu día!"), t("Celebra tus logros y elige tu próxima meta."))
+                    }
+                    null -> DinexPageHeading(currentMonthYearLabel(), "Tu dinero, con propósito.", "Cada movimiento cuenta. Dale forma a tu próximo objetivo.")
+                }
             }
             if (notificationsSupported && !notificationsEnabled) {
                 item { NotificationsNudge(onEnableNotifications) }
@@ -106,11 +145,15 @@ internal fun HomePage(
                 if (desktop) Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     quick()
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.weight(1f)) { BalanceStrip(balance, income, expenses, savingRate) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            BalanceStrip(balance, income, expenses, savingRate)
+                            if (!seasonalChallengeClosed) RetoTemporada(LocalDinexTemporada.current, onCloseSeasonalChallenge, onSeasonalGoal, onSeasonalAnalysis)
+                        }
                         Box(Modifier.weight(1f)) { SavingsHero(savings, goals, onClick = onGoalDetails, onOpenGoal = onOpenGoal) }
                     }
                 } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     BalanceStrip(balance, income, expenses, savingRate)
+                    if (!seasonalChallengeClosed) RetoTemporada(LocalDinexTemporada.current, onCloseSeasonalChallenge, onSeasonalGoal, onSeasonalAnalysis)
                     quick()
                     SavingsHero(savings, goals, onClick = onGoalDetails, onOpenGoal = onOpenGoal)
                 }
@@ -150,6 +193,221 @@ internal fun NotificationsNudge(onEnable: () -> Unit) {
             ) { Text(t("Activar"), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
+}
+
+@Composable
+internal fun RetoTemporada(temporada: Temporada?, cerrar: () -> Unit, crearMeta: (String) -> Unit, verAnalisis: () -> Unit) {
+    val datos = when (temporada) {
+        Temporada.NAVIDAD -> Triple("Regalos sin deudas", "Separa un poco cada semana para tus regalos.", "Regalos de Navidad")
+        Temporada.SAN_VALENTIN -> Triple("Detalle con amor", "Un detalle pensado vale más que gastar de más.", "Detalle de San Valentín")
+        Temporada.HALLOWEEN -> Triple("Gastos fantasma", "Busca esos gastos pequeños que se esconden en tu mes.", "")
+        Temporada.FIESTAS_PATRIAS -> Triple("Cuida tu gratificación", "Prueba separar el 30 % antes de gastar.", "Mi gratificación")
+        Temporada.VERANO -> Triple("Fondo playero", "Planea tus vacaciones sin sorpresas para tu bolsillo.", "Vacaciones")
+        Temporada.CUMPLEANOS -> Triple("Regálate una meta", "Tu próximo sueño también merece una celebración.", "Mi regalo de cumpleaños")
+        null -> return
+    }
+    val oscuro = DinexThemeState.dark
+    val paleta = remember(temporada, oscuro) { paletaReto(temporada, oscuro) }
+    val forma = RoundedCornerShape(RadiusLg)
+    val fondo = remember(paleta) { Brush.linearGradient(paleta.fondo) }
+    val borde = remember(paleta) { Brush.linearGradient(paleta.borde) }
+    val boton = remember(paleta) { Brush.horizontalGradient(paleta.boton) }
+    Box(Modifier.fillMaxWidth().clip(forma).background(fondo).border(1.dp, borde, forma)) {
+        RetoAdorno(temporada, paleta, Modifier.fillMaxWidth().height(30.dp).align(Alignment.TopCenter))
+        // Diseño compacto: emblema a la izquierda, textos al lado y el botón abajo.
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RetoEmblema(temporada, paleta, 54.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).padding(end = 26.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(t("RETO DE TEMPORADA"), color = paleta.acento, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, maxLines = 1)
+                    Text(t(datos.first), color = paleta.titulo, fontSize = 17.sp, lineHeight = 21.sp,
+                        fontWeight = FontWeight.ExtraBold)
+                    Text(t(datos.second), color = paleta.subtitulo, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { if (datos.third.isBlank()) verAnalisis() else crearMeta(datos.third) },
+                modifier = Modifier.fillMaxWidth().height(40.dp).background(boton, CircleShape),
+                shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                Text(t(if (datos.third.isBlank()) "Ver análisis" else "Crear meta"),
+                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+        // La × va un poco hacia adentro para que no choque con la esquina de la tarjeta.
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).size(28.dp)
+                .clip(CircleShape).background(paleta.acento.copy(alpha = if (oscuro) .18f else .10f))
+                .clickable(onClickLabel = t("Cerrar reto"), onClick = cerrar)
+                .semantics { contentDescription = t("Cerrar reto") },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", color = paleta.acento, fontSize = 18.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+private fun paletaReto(temporada: Temporada, oscuro: Boolean): RetoPaleta {
+    val tonos = when (temporada) {
+        Temporada.NAVIDAD -> listOf(Color(0xFFFFFAF1), Color(0xFFF1F4EB), Color(0xFF172C2A), Color(0xFFA94D51), Color(0xFFC6A366), Color(0xFF802F3A))
+        Temporada.SAN_VALENTIN -> listOf(Color(0xFFFFF6F7), Color(0xFFF9EDF1), Color(0xFF302532), Color(0xFFAD5778), Color(0xFFD4A674), Color(0xFF823D60))
+        Temporada.HALLOWEEN -> listOf(Color(0xFFFFF8F0), Color(0xFFF2EDF4), Color(0xFF292333), Color(0xFFB97540), Color(0xFF8B719D), Color(0xFF764A5C))
+        Temporada.FIESTAS_PATRIAS -> listOf(Color(0xFFFFFAF7), Color(0xFFF4EBE9), Color(0xFF30272B), Color(0xFFB3434F), Color(0xFFC9A66F), Color(0xFF92323E))
+        Temporada.VERANO -> listOf(Color(0xFFFFF8EF), Color(0xFFECF5F2), Color(0xFF203238), Color(0xFFB9684F), Color(0xFF5A9E9C), Color(0xFF91523F))
+        Temporada.CUMPLEANOS -> listOf(Color(0xFFFFF7F3), Color(0xFFF5EFEA), Color(0xFF302633), Color(0xFFAE607C), Color(0xFFD7AD62), Color(0xFF81304F))
+    }
+    val accent = tonos[3]
+    val second = tonos[4]
+    val darkBase = tonos[2]
+    val background = if (oscuro) listOf(darkBase, lerp(darkBase, accent, .14f), darkBase)
+        else listOf(tonos[0], tonos[1], tonos[0])
+    val ink = if (oscuro) Color(0xFFFFF8F2) else Color(0xFF302A31)
+    val sub = if (oscuro) Color(0xFFE0D4D4) else Color(0xFF645D62)
+    return RetoPaleta(background, listOf(accent.copy(alpha = .55f), second.copy(alpha = .65f), accent.copy(alpha = .38f)),
+        listOf(tonos[5], lerp(tonos[5], accent, .33f)),
+        if (oscuro) lerp(accent, Color.White, .38f) else lerp(accent, Color.Black, .16f), second, ink, sub)
+}
+
+@Composable
+private fun RetoAdorno(temporada: Temporada, paleta: RetoPaleta, modifier: Modifier = Modifier) {
+    if (temporada == Temporada.CUMPLEANOS) {
+        Box(modifier) { GuirnaldaCumpleanos(Modifier.fillMaxWidth().height(19.dp)) }
+        return
+    }
+    Box(modifier.drawWithCache {
+        val w = size.width
+        val u = 1.dp.toPx()
+        val heart = Path().apply {
+            moveTo(w * .22f, 22 * u)
+            cubicTo(w * .17f, 14 * u, w * .17f, 8 * u, w * .22f, 13 * u)
+            cubicTo(w * .27f, 8 * u, w * .27f, 14 * u, w * .22f, 22 * u)
+            close()
+        }
+        val bat = Path().apply {
+            moveTo(w * .53f, 18 * u)
+            quadraticTo(w * .49f, 10 * u, w * .46f, 17 * u)
+            quadraticTo(w * .49f, 15 * u, w * .49f, 22 * u)
+            quadraticTo(w * .53f, 18 * u, w * .57f, 22 * u)
+            quadraticTo(w * .57f, 15 * u, w * .60f, 17 * u)
+            quadraticTo(w * .57f, 10 * u, w * .53f, 18 * u)
+            close()
+        }
+        onDrawBehind {
+            when (temporada) {
+                Temporada.NAVIDAD -> {
+                    repeat(9) { i ->
+                        val x = w * (i + .55f) / 9f
+                        val y = (10 + (i * 7 % 18)) * u
+                        drawCircle(if (i % 3 == 0) paleta.segundo else paleta.acento,
+                            (if (i % 2 == 0) 1.5f else 2.2f) * u, Offset(x, y), alpha = .40f)
+                    }
+                }
+                Temporada.SAN_VALENTIN -> {
+                    drawPath(heart, paleta.acento.copy(alpha = .25f))
+                    drawCircle(paleta.segundo.copy(alpha = .34f), 2.3f * u, Offset(w * .42f, 11 * u))
+                    drawCircle(paleta.acento.copy(alpha = .3f), 1.7f * u, Offset(w * .66f, 24 * u))
+                }
+                Temporada.HALLOWEEN -> {
+                    drawCircle(paleta.segundo.copy(alpha = .27f), 10 * u, Offset(w * .22f, 14 * u))
+                    drawCircle(paleta.fondo.first(), 9 * u, Offset(w * .25f, 11 * u))
+                    drawPath(bat, paleta.acento.copy(alpha = .32f))
+                }
+                Temporada.FIESTAS_PATRIAS -> {
+                    drawLine(paleta.acento.copy(alpha = .37f), Offset(w * .12f, 7 * u), Offset(w * .68f, 7 * u), 3 * u, StrokeCap.Round)
+                    drawLine(Color.White.copy(alpha = .60f), Offset(w * .12f, 11 * u), Offset(w * .68f, 11 * u), 3 * u, StrokeCap.Round)
+                    drawLine(paleta.acento.copy(alpha = .25f), Offset(w * .12f, 15 * u), Offset(w * .68f, 15 * u), 3 * u, StrokeCap.Round)
+                }
+                Temporada.VERANO -> {
+                    val center = Offset(w * .25f, 8 * u)
+                    repeat(7) { i ->
+                        val a = (i * 25f + 15f) * PI.toFloat() / 180f
+                        drawLine(paleta.segundo.copy(alpha = .32f),
+                            center + Offset(kotlin.math.cos(a) * 11 * u, kotlin.math.sin(a) * 11 * u),
+                            center + Offset(kotlin.math.cos(a) * 19 * u, kotlin.math.sin(a) * 19 * u), 1.4f * u, StrokeCap.Round)
+                    }
+                    drawCircle(paleta.segundo.copy(alpha = .25f), 7 * u, center)
+                }
+                Temporada.CUMPLEANOS -> Unit
+            }
+        }
+    })
+}
+
+@Composable
+private fun RetoEmblema(temporada: Temporada, paleta: RetoPaleta, lado: androidx.compose.ui.unit.Dp = 66.dp) {
+    Box(Modifier.size(lado).drawWithCache {
+        val w = size.width
+        val u = w / 66f
+        val c = Offset(w / 2f, w / 2f)
+        val halo = Brush.radialGradient(listOf(paleta.segundo.copy(alpha = .28f), Color.Transparent), center = c, radius = w * .5f)
+        val disk = Brush.linearGradient(listOf(paleta.acento.copy(alpha = .19f), paleta.segundo.copy(alpha = .15f)))
+        val heart = Path().apply {
+            moveTo(33 * u, 46 * u)
+            cubicTo(12 * u, 32 * u, 20 * u, 18 * u, 33 * u, 27 * u)
+            cubicTo(46 * u, 18 * u, 54 * u, 32 * u, 33 * u, 46 * u)
+            close()
+        }
+        val wave = Path().apply {
+            moveTo(13 * u, 44 * u)
+            cubicTo(21 * u, 39 * u, 25 * u, 49 * u, 33 * u, 44 * u)
+            cubicTo(41 * u, 39 * u, 45 * u, 49 * u, 53 * u, 44 * u)
+        }
+        onDrawBehind {
+            drawCircle(halo, w * .5f, c)
+            drawCircle(disk, 27 * u, c)
+            drawCircle(paleta.segundo.copy(alpha = .43f), 27 * u, c, style = Stroke(1 * u))
+            when (temporada) {
+                Temporada.NAVIDAD -> {
+                    drawRoundRect(paleta.acento, Offset(22 * u, 29 * u), androidx.compose.ui.geometry.Size(22 * u, 20 * u), CornerRadius(3 * u))
+                    drawRoundRect(paleta.segundo, Offset(19 * u, 27 * u), androidx.compose.ui.geometry.Size(28 * u, 5 * u), CornerRadius(2 * u))
+                    drawLine(Color.White.copy(alpha = .87f), Offset(33 * u, 28 * u), Offset(33 * u, 49 * u), 3 * u)
+                    drawOval(paleta.segundo, Offset(25 * u, 21 * u), androidx.compose.ui.geometry.Size(8 * u, 7 * u), style = Stroke(2 * u))
+                    drawOval(paleta.segundo, Offset(33 * u, 21 * u), androidx.compose.ui.geometry.Size(8 * u, 7 * u), style = Stroke(2 * u))
+                }
+                Temporada.SAN_VALENTIN -> {
+                    drawPath(heart, paleta.acento)
+                    drawCircle(Color.White.copy(alpha = .5f), 2 * u, Offset(26 * u, 29 * u))
+                }
+                Temporada.HALLOWEEN -> {
+                    drawOval(paleta.acento, Offset(19 * u, 25 * u), androidx.compose.ui.geometry.Size(28 * u, 24 * u))
+                    drawOval(paleta.segundo.copy(alpha = .5f), Offset(25 * u, 25 * u), androidx.compose.ui.geometry.Size(16 * u, 24 * u))
+                    drawLine(Color(0xFF587456), Offset(33 * u, 26 * u), Offset(34 * u, 20 * u), 3 * u, StrokeCap.Round)
+                    drawCircle(paleta.titulo, 1.6f * u, Offset(27 * u, 36 * u))
+                    drawCircle(paleta.titulo, 1.6f * u, Offset(39 * u, 36 * u))
+                    drawArc(paleta.titulo, 15f, 150f, false, Offset(27 * u, 36 * u), androidx.compose.ui.geometry.Size(12 * u, 9 * u), style = Stroke(1.4f * u))
+                }
+                Temporada.FIESTAS_PATRIAS -> {
+                    drawLine(paleta.acento, Offset(27 * u, 43 * u), Offset(23 * u, 53 * u), 5 * u)
+                    drawLine(paleta.acento, Offset(39 * u, 43 * u), Offset(43 * u, 53 * u), 5 * u)
+                    drawCircle(paleta.acento, 17 * u, c)
+                    drawCircle(Color.White, 12 * u, c)
+                    drawCircle(paleta.acento, 6.5f * u, c)
+                    drawCircle(paleta.segundo, 2 * u, c)
+                }
+                Temporada.VERANO -> {
+                    repeat(8) { i ->
+                        val a = i * PI.toFloat() / 4f
+                        drawLine(paleta.segundo, Offset((33 + kotlin.math.cos(a) * 13) * u, (29 + kotlin.math.sin(a) * 13) * u),
+                            Offset((33 + kotlin.math.cos(a) * 18) * u, (29 + kotlin.math.sin(a) * 18) * u), 1.5f * u, StrokeCap.Round)
+                    }
+                    drawCircle(paleta.segundo, 9 * u, Offset(33 * u, 29 * u))
+                    drawPath(wave, paleta.acento, style = Stroke(2.2f * u, cap = StrokeCap.Round))
+                    drawLine(paleta.acento.copy(alpha = .65f), Offset(19 * u, 51 * u), Offset(47 * u, 51 * u), 1.4f * u, StrokeCap.Round)
+                }
+                Temporada.CUMPLEANOS -> {
+                    drawRoundRect(paleta.acento, Offset(21 * u, 36 * u), androidx.compose.ui.geometry.Size(24 * u, 14 * u), CornerRadius(3 * u))
+                    drawRoundRect(Color(0xFFFFF1DD), Offset(20 * u, 32 * u), androidx.compose.ui.geometry.Size(26 * u, 6 * u), CornerRadius(3 * u))
+                    drawLine(paleta.segundo, Offset(33 * u, 32 * u), Offset(33 * u, 23 * u), 3 * u)
+                    drawOval(paleta.segundo, Offset(31 * u, 17 * u), androidx.compose.ui.geometry.Size(4 * u, 7 * u))
+                    drawCircle(Color.White.copy(alpha = .55f), 1.5f * u, Offset(26 * u, 35 * u))
+                }
+            }
+        }
+    })
 }
 
 @Composable
@@ -193,7 +451,28 @@ private fun QuickActionTile(
     val hovered by interaction.collectIsHoveredAsState()
     val on = toggle == true
     Surface(
-        modifier = modifier.fillMaxHeight().clip(RoundedCornerShape(RadiusMd)).hoverable(interaction)
+        modifier = modifier.fillMaxHeight().clip(RoundedCornerShape(RadiusMd))
+            .marcoTemporada(RadiusMd, adorno = false)
+            .then(if (label == "Más") when (LocalDinexTemporada.current) {
+                Temporada.NAVIDAD -> Modifier.adornoMunecoNieveNavidad()
+                Temporada.SAN_VALENTIN -> Modifier.adornoCartaValentin()
+                Temporada.HALLOWEEN -> Modifier.adornoFantasmaHalloween()
+                Temporada.FIESTAS_PATRIAS -> Modifier.adornoSerpentinaPatria()
+                Temporada.VERANO -> Modifier.adornoSandiaVerano()
+                Temporada.CUMPLEANOS -> Modifier.drawWithContent {
+                    drawContent()
+                    val gold = Color(0xFFD7AD62).copy(alpha = .54f)
+                    val rose = Color(0xFFAF6580).copy(alpha = .38f)
+                    val x = size.width - 14.dp.toPx()
+                    val y = 15.dp.toPx()
+                    drawCircle(Brush.radialGradient(listOf(rose, Color.Transparent), Offset(x, y), 20.dp.toPx()), 20.dp.toPx(), Offset(x, y))
+                    drawLine(gold, Offset(x - 5.dp.toPx(), y), Offset(x + 5.dp.toPx(), y), 1.dp.toPx(), StrokeCap.Round)
+                    drawLine(gold, Offset(x, y - 5.dp.toPx()), Offset(x, y + 5.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
+                    drawCircle(gold, 1.dp.toPx(), Offset(x - 12.dp.toPx(), y + 12.dp.toPx()))
+                }
+                null -> Modifier
+            } else Modifier)
+            .hoverable(interaction)
             .clickable(onClickLabel = label, onClick = onClick),
         shape = RoundedCornerShape(RadiusMd),
         color = when {
@@ -259,10 +538,11 @@ private fun QuickActionTile(
 internal fun BalanceStrip(balance: Double, income: Double, expenses: Double, savingRate: Int) {
     val dark = DinexThemeState.dark
     // Colores propios de la tarjeta (no cambian el resto de la app).
-    val base = if (dark) listOf(Color(0xFF0E1C38), Color(0xFF173E68), Color(0xFF1C6A93))
-        else listOf(Color(0xFF032E22), Color(0xFF075B40), Color(0xFF0B8258))
-    val aurora = if (dark) Color(0xFF4FD8F0) else Color(0xFF3EE6C1)  // luz de arriba
-    val warm = if (dark) Color(0xFFA493FF) else Color(0xFF2BC4E8)    // luz de abajo
+    val temporada = LocalDinexTemporada.current
+    val colores = coloresTarjeta(temporada, dark)
+    val base = colores.base
+    val aurora = colores.aurora
+    val warm = colores.luzInferior
     val barStart = if (dark) Color(0xFFA493FF) else Color(0xFFD8F26A)
     val gold = Color(0xFFF2D48A)
     val spentShare = if (income > 0) (expenses / income).toFloat().coerceIn(0f, 1f) else 0f
@@ -307,7 +587,19 @@ internal fun BalanceStrip(balance: Double, income: Double, expenses: Double, sav
                     .58f to Color.Transparent, 1f to Color.Transparent,
                     start = Offset.Zero, end = Offset(w, h)))
                 drawAndeanBand(gold, aurora)
-            },
+                if (temporada == Temporada.CUMPLEANOS) {
+                    // Lazo fino sobre el borde; deja libre el saldo y los indicadores.
+                    val x = w * .54f
+                    val y = 5.dp.toPx()
+                    val cinta = Color(0xFFFFE5AF).copy(alpha = .48f)
+                    drawLine(cinta, Offset(w * .30f, y), Offset(w * .75f, y), .9.dp.toPx(), StrokeCap.Round)
+                    drawOval(cinta, Offset(x - 12.dp.toPx(), y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(12.dp.toPx(), 8.dp.toPx()), style = Stroke(.9.dp.toPx()))
+                    drawOval(cinta, Offset(x, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(12.dp.toPx(), 8.dp.toPx()), style = Stroke(.9.dp.toPx()))
+                    drawCircle(Color(0xFFFFEED1).copy(alpha = .7f), 1.6.dp.toPx(), Offset(x, y + 2.dp.toPx()))
+                    drawCircle(cinta, 1.dp.toPx(), Offset(w * .17f, h * .21f))
+                    drawCircle(cinta, .8.dp.toPx(), Offset(w * .89f, h * .54f))
+                }
+            }.decoracionTarjeta(temporada),
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -364,17 +656,9 @@ internal fun BalanceStrip(balance: Double, income: Double, expenses: Double, sav
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF02140F).copy(alpha = if (dark) .34f else .30f))
-                    .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BalanceStat("Ingresos", "+ ${moneyGrouped(income)}", Modifier.weight(1f), expense = false)
-                Box(Modifier.width(1.dp).height(30.dp).background(Brush.verticalGradient(listOf(Color.Transparent, gold.copy(alpha = .6f), Color.Transparent))))
-                Spacer(Modifier.width(10.dp))
-                BalanceStat("Gastos", "− ${moneyGrouped(expenses)}", Modifier.weight(1f), expense = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalanceStat("Ingresos", moneyGrouped(income), Modifier.weight(1f), expense = false)
+                BalanceStat("Gastos", moneyGrouped(expenses), Modifier.weight(1f), expense = true)
             }
         }
     }
@@ -453,23 +737,32 @@ private fun ContactlessMark(modifier: Modifier) {
 
 @Composable
 private fun BalanceStat(label: String, value: String, modifier: Modifier, expense: Boolean) {
-    // Verde y coral intensos sobre la franja oscura: se leen bien en modo claro y oscuro.
-    val amountColor = if (expense) Color(0xFFFF7D96) else Color(0xFF4DFFA0)
-    val badge = if (expense) Brush.linearGradient(listOf(Color(0xFFFF6B8B), Color(0xFFE8335A)))
-        else Brush.linearGradient(listOf(Color(0xFF3BF59A), Color(0xFF10B866)))
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape).background(badge).border(1.dp, Color.White.copy(alpha = .35f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(if (expense) DinexNavigationIcons.ArrowDown else DinexNavigationIcons.ArrowUp, contentDescription = null,
-                tint = Color.White, modifier = Modifier.size(15.dp))
+    // Cajita de vidrio: ícono suave, etiqueta pequeña y monto en blanco con el signo de color.
+    val accent = if (expense) Color(0xFFFF9DB0) else Color(0xFF7DF2B8)
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f), Color.White.copy(alpha = .06f))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .06f))), shape)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.size(20.dp).clip(RoundedCornerShape(7.dp)).background(accent.copy(alpha = .2f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (expense) DinexNavigationIcons.ArrowDown else DinexNavigationIcons.ArrowUp, contentDescription = null,
+                    tint = accent, modifier = Modifier.size(12.dp))
+            }
+            Text(t(label).uppercase(), color = Color.White.copy(alpha = .82f), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp, maxLines = 1)
         }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t(label), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(value, color = amountColor, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .35f), Offset(0f, 1f), 4f)))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (expense) "−" else "+", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            Spacer(Modifier.width(3.dp))
+            Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .3f), Offset(0f, 1f), 3f)))
         }
     }
 }

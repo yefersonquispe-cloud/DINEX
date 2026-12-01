@@ -24,6 +24,11 @@ class CloudSyncTest {
         assertEquals("", restored.goals.single().artwork)
     }
 
+    @Test fun cloudCopyKeepsBirthday() {
+        val text = cloudProfileText(data.copy(birthDate = "1998-07-28"))
+        assertEquals("1998-07-28", unpackProfileOrNull(text)?.birthDate)
+    }
+
     @Test fun downloadKeepsLocalArtwork() {
         val cloud = unpackProfileOrNull(cloudProfileText(data))!!
         val merged = mergeCloudProfile(cloud, data)

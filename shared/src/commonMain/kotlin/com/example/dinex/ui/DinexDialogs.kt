@@ -35,6 +35,14 @@ import dinex.shared.generated.resources.calendario
 import dinex.shared.generated.resources.dinex_mascot_ai
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.max
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.FondoFestejoNavidad
+import com.example.dinex.ui.temporada.FondoFestejoHalloween
+import com.example.dinex.ui.temporada.FondoFestejoValentin
+import com.example.dinex.ui.temporada.FondoFestejoPatrio
+import com.example.dinex.ui.temporada.FondoFestejoVerano
+import com.example.dinex.ui.temporada.MascotaDinex
 
 // ═══════════════════════════════════════════════════════════════════════════
 // DIALOGS & QUICK CAPTURE
@@ -112,7 +120,7 @@ internal fun AutomationDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         containerColor = Card,
-        icon = { Image(painterResource(Res.drawable.dinex_mascot_ai), "Dinex voz", Modifier.size(64.dp), contentScale = ContentScale.Fit) },
+        icon = { MascotaDinex(Modifier.size(64.dp), hablando = true, descripcion = "Dinex voz") },
         title = { Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(t("Registro automático"), color = Night, fontWeight = FontWeight.Black)
             Text(t("Registra sin escribir: con tu voz o con las alertas de tu banco"), color = Gray, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
@@ -145,6 +153,7 @@ internal fun AutomationDialog(
                     icon = DinexNavigationIcons.Wallet, tint = GreenDark, title = "Alertas del teléfono",
                     subtitle = "Yape, Plin y tu banco",
                     status = when {
+                        !automation.notificationReaderSupported -> "No disponible" to false
                         !notificationAccess -> "Bloqueado" to false
                         listenerConnected -> "Activo" to true
                         else -> "Conectando" to false
@@ -153,7 +162,11 @@ internal fun AutomationDialog(
                     Text(t("Detecta ingresos (“te yapearon”, “recibiste”) y gastos (“yapeaste”, “pagaste”) cuando la alerta trae un monto en soles."),
                         color = Gray, fontSize = 13.sp, lineHeight = 18.sp,
                     )
-                    if (!notificationAccess) {
+                    if (!automation.notificationReaderSupported) {
+                        Text(t("En iPhone no es posible: Apple no permite que una app lea las notificaciones de otras apps. Registra tus gastos con tu voz o escaneando la boleta."),
+                            color = NightSoft, fontSize = 13.sp, lineHeight = 18.sp,
+                        )
+                    } else if (!notificationAccess) {
                         // Pasos guiados: cada uno abre la pantalla exacta y se marca solo al volver.
                         var step = 1
                         if (automation.needsRestrictedSettings) PermissionStep(
@@ -336,7 +349,7 @@ internal fun VoiceCommandDialog(
         onDismissRequest = { automation.stopVoice(); onDismiss() },
         shape = RoundedCornerShape(28.dp),
         containerColor = Card,
-        icon = { Image(painterResource(Res.drawable.dinex_mascot_ai), "Oye Dinex", Modifier.size(72.dp), contentScale = ContentScale.Fit) },
+        icon = { MascotaDinex(Modifier.size(72.dp), hablando = true, descripcion = "Oye Dinex") },
         title = { Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(t("Oye Dinex"), color = Night, fontWeight = FontWeight.Black)
             Text(
@@ -439,6 +452,7 @@ internal fun MovementDialog(income: Boolean, nextId: Int, onDismiss: () -> Unit,
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dinexImePadding(),
         shape = RoundedCornerShape(24.dp),
         containerColor = Card,
         title = {
@@ -790,8 +804,9 @@ internal fun SavingDialog(onDismiss: () -> Unit, onSave: (SavingEntry) -> Unit, 
     var error by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dinexImePadding(),
         shape = RoundedCornerShape(28.dp),
-        icon = { Image(painterResource(Res.drawable.dinex_mascot_ai), "Mascota de ahorro", Modifier.size(76.dp), contentScale = ContentScale.Fit) },
+        icon = { MascotaDinex(Modifier.size(76.dp), descripcion = "Mascota de ahorro") },
         title = { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(t("¿Cuánto ahorraste?"), fontWeight = FontWeight.Black); Text(t("Este monto irá a tu tarjeta de ahorro"), color = Gray, fontSize = 10.sp) } },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -883,8 +898,9 @@ internal fun InitialBalanceDialog(onSave: (Double) -> Unit) {
     var amount by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = {},
+        modifier = Modifier.dinexImePadding(),
         shape = RoundedCornerShape(30.dp),
-        icon = { Image(painterResource(Res.drawable.dinex_mascot_ai), "Mascota Dinex sin fondo", Modifier.size(92.dp), contentScale = ContentScale.Fit) },
+        icon = { MascotaDinex(Modifier.size(92.dp), descripcion = "Mascota Dinex") },
         title = { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(t("Comencemos con tu saldo"), fontWeight = FontWeight.Black); Text(t("Así tus reportes empiezan desde cero y reflejan tu realidad."), color = Gray, fontSize = 10.sp, textAlign = TextAlign.Center) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -905,7 +921,15 @@ internal fun GoalCelebrationDialog(goalName: String, amount: Double, onDismiss: 
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(DinexNavigationIcons.Sparkle, null, tint = Orange, modifier = Modifier.size(14.dp))
-                        Text(t("META CUMPLIDA"), color = Orange, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                        Text(t(when (LocalDinexTemporada.current) {
+                            Temporada.NAVIDAD -> "¡REGALO ASEGURADO!"
+                            Temporada.SAN_VALENTIN -> "¡META CON AMOR!"
+                            Temporada.HALLOWEEN -> "¡CERO SUSTOS!"
+                            Temporada.FIESTAS_PATRIAS -> "¡GRATI BIEN CUIDADA!"
+                            Temporada.VERANO -> "¡FONDO PLAYERO LISTO!"
+                            Temporada.CUMPLEANOS -> "¡META DE CUMPLEAÑOS!"
+                            null -> "META CUMPLIDA"
+                        }), color = Orange, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 1.5.sp)
                         Icon(DinexNavigationIcons.Sparkle, null, tint = Orange, modifier = Modifier.size(14.dp))
                     }
                     Spacer(Modifier.height(5.dp))
@@ -914,7 +938,24 @@ internal fun GoalCelebrationDialog(goalName: String, amount: Double, onDismiss: 
                             Icon(DinexNavigationIcons.Sparkle, null, tint = tint, modifier = Modifier.size(20.dp))
                         }
                     }
-                    Image(painterResource(Res.drawable.dinex_mascot_ai), "Dinex celebra tu meta", Modifier.size(142.dp), contentScale = ContentScale.Fit)
+                    if (LocalDinexTemporada.current == Temporada.FIESTAS_PATRIAS) {
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFD91023)) {
+                            Text(t("¡Viva el Perú!"), modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                    Box(Modifier.size(142.dp)) {
+                        when (LocalDinexTemporada.current) {
+                            Temporada.NAVIDAD -> FondoFestejoNavidad(Modifier.fillMaxSize())
+                            Temporada.SAN_VALENTIN -> FondoFestejoValentin(Modifier.fillMaxSize())
+                            Temporada.HALLOWEEN -> FondoFestejoHalloween(Modifier.fillMaxSize())
+                            Temporada.FIESTAS_PATRIAS -> FondoFestejoPatrio(Modifier.fillMaxSize())
+                            Temporada.VERANO -> FondoFestejoVerano(Modifier.fillMaxSize())
+                            Temporada.CUMPLEANOS -> Unit
+                            null -> Unit
+                        }
+                        MascotaDinex(Modifier.fillMaxSize(), feliz = true, descripcion = "Dinex celebra tu meta")
+                    }
                     Text(t("¡Enhorabuena!"), color = Night, fontWeight = FontWeight.Black, fontSize = 27.sp)
                     Spacer(Modifier.height(5.dp))
                     Text(t("Ya reuniste {0} para {1}.", money(amount), goalName), color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -935,7 +976,7 @@ internal fun PremiumLoadingDialog(message: String) {
     Dialog(onDismissRequest = {}) {
         Surface(shape = RoundedCornerShape(30.dp), color = Card, border = androidx.compose.foundation.BorderStroke(1.dp, Lime.copy(alpha = .38f)), shadowElevation = 24.dp) {
             Column(Modifier.padding(horizontal = 26.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(Res.drawable.dinex_mascot_ai), "Dinex trabajando", Modifier.size(120.dp), contentScale = ContentScale.Fit)
+                MascotaDinex(Modifier.size(120.dp), hablando = true, descripcion = "Dinex trabajando")
                 CircularProgressIndicator(color = Lime, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
                 Spacer(Modifier.height(14.dp)); Text(message, color = Night, fontWeight = FontWeight.Black, fontSize = 15.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(5.dp)); Text(t("Estamos afinando los datos para darte una mejor alternativa."), color = Gray, fontSize = 10.sp, textAlign = TextAlign.Center)
@@ -956,6 +997,7 @@ internal fun ReminderDialog(nextId: Int, onDismiss: () -> Unit, onSave: (Payment
     var calendarOpen by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dinexImePadding(),
         shape = RoundedCornerShape(28.dp),
         title = { Column { Text(t("Nuevo recordatorio"), fontWeight = FontWeight.Black); Text(t("No olvides tus próximos pagos"), color = Gray, fontSize = 10.sp, fontWeight = FontWeight.Normal) } },
         text = {
@@ -1031,10 +1073,10 @@ internal fun ScanReviewDialog(result: ScannedPurchase, movementId: Int?, nextId:
             key <= now && key >= now - 400
         }
     }
-    AlertDialog(onDismissRequest = onDismiss, shape = RoundedCornerShape(28.dp),
+    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.dinexImePadding(), shape = RoundedCornerShape(28.dp),
         title = { Column { Text(t("Compra detectada"), fontWeight = FontWeight.Black); Text(t("Revísala antes de registrarla. Nada se guarda sin tu confirmación."), color = Gray, fontSize = 10.sp, fontWeight = FontWeight.Normal) } },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Indigo.copy(alpha = .14f)) { Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) { Image(painterResource(Res.drawable.dinex_mascot_ai), "Dinex IA", Modifier.size(46.dp), contentScale = ContentScale.Fit); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(if (result.analyzedWithGemini) t("Analizado con Dinex IA") else t("Análisis local completado"), color = GreenDark, fontWeight = FontWeight.Black, fontSize = 12.sp); Text(t("Confianza {0}%", result.confidence) + (if (result.priceEstimated) t(" · precio estimado") else ""), color = Gray, fontSize = 9.sp) }; Text(t("REVISAR"), color = GreenDark, fontWeight = FontWeight.Black, fontSize = 8.sp) } }
+            Surface(shape = RoundedCornerShape(16.dp), color = Indigo.copy(alpha = .14f)) { Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) { MascotaDinex(Modifier.size(46.dp), descripcion = "Dinex IA"); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(if (result.analyzedWithGemini) t("Analizado con Dinex IA") else t("Análisis local completado"), color = GreenDark, fontWeight = FontWeight.Black, fontSize = 12.sp); Text(t("Confianza {0}%", result.confidence) + (if (result.priceEstimated) t(" · precio estimado") else ""), color = Gray, fontSize = 9.sp) }; Text(t("REVISAR"), color = GreenDark, fontWeight = FontWeight.Black, fontSize = 8.sp) } }
             val details = listOfNotNull(result.kind.takeIf { it.isNotBlank() }, receiptDate?.let { "${it.day.toString().padStart(2, '0')}/${it.month.toString().padStart(2, '0')}/${it.year}" }, result.method)
             if (details.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
