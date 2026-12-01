@@ -3,6 +3,7 @@ package com.example.dinex
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -54,6 +55,43 @@ import androidx.compose.ui.window.DialogProperties
 import dinex.shared.generated.resources.Res
 import dinex.shared.generated.resources.dinex_mascot_ai
 import org.jetbrains.compose.resources.painterResource
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.LucesNavidad
+import com.example.dinex.ui.temporada.NevadaNavidad
+import com.example.dinex.ui.temporada.botonNavidad
+import com.example.dinex.ui.temporada.botonMasNavidad
+import com.example.dinex.ui.temporada.CorazonesValentin
+import com.example.dinex.ui.temporada.GuirnaldaValentin
+import com.example.dinex.ui.temporada.SelectorTemas
+import com.example.dinex.ui.temporada.SelectorTemasState
+import com.example.dinex.ui.temporada.BOTON_TEMAS_DE_PRUEBA
+import com.example.dinex.ui.temporada.selectorTemasEnPerfil
+import com.example.dinex.ui.temporada.etiquetaTema
+import com.example.dinex.ui.temporada.MascotaDinex
+import com.example.dinex.ui.temporada.AvionRegistroCapa
+import com.example.dinex.ui.temporada.FondoAmbienteTemporada
+import com.example.dinex.ui.temporada.marcoTemporada
+import com.example.dinex.ui.temporada.GloboMascota
+import com.example.dinex.ui.temporada.frasesMascota
+import com.example.dinex.ui.temporada.botonSanValentin
+import com.example.dinex.ui.temporada.botonMasSanValentin
+import com.example.dinex.ui.temporada.haloBotonSanValentin
+import com.example.dinex.ui.temporada.BanderinesHalloween
+import com.example.dinex.ui.temporada.MurcielagosHalloween
+import com.example.dinex.ui.temporada.botonHalloween
+import com.example.dinex.ui.temporada.botonMasHalloween
+import com.example.dinex.ui.temporada.haloBotonHalloween
+import com.example.dinex.ui.temporada.BanderinesPatrios
+import com.example.dinex.ui.temporada.BurbujasVerano
+import com.example.dinex.ui.temporada.OlasVerano
+import com.example.dinex.ui.temporada.botonVerano
+import com.example.dinex.ui.temporada.botonMasVerano
+import com.example.dinex.ui.temporada.haloBotonVerano
+import com.example.dinex.ui.temporada.ConfetiPatrio
+import com.example.dinex.ui.temporada.botonFiestasPatrias
+import com.example.dinex.ui.temporada.botonMasFiestasPatrias
+import com.example.dinex.ui.temporada.haloBotonFiestasPatrias
 
 @Composable
 internal fun ValidationHint(label: String, valid: Boolean) {
@@ -86,6 +124,7 @@ internal fun DinexAppShell(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(AppBg)) {
         DinexAuroraBackground()
+        FondoAmbienteTemporada(Modifier.fillMaxSize())
         val wide = maxWidth >= DesktopBreakpoint
         if (wide) {
             Row(Modifier.fillMaxSize()) {
@@ -119,19 +158,67 @@ internal fun DinexAppShell(
                     }
                 }
             }
+            when (LocalDinexTemporada.current) {
+                Temporada.SAN_VALENTIN -> {
+                    CorazonesValentin(Modifier.fillMaxSize())
+                    GuirnaldaValentin(Modifier.fillMaxWidth().padding(start = 256.dp, top = 72.dp).height(16.dp))
+                }
+                Temporada.HALLOWEEN -> {
+                    MurcielagosHalloween(Modifier.fillMaxSize())
+                    BanderinesHalloween(Modifier.fillMaxWidth().padding(start = 256.dp, top = 72.dp).height(16.dp))
+                }
+                Temporada.FIESTAS_PATRIAS -> {
+                    ConfetiPatrio(Modifier.fillMaxSize())
+                    BanderinesPatrios(Modifier.fillMaxWidth().padding(start = 256.dp, top = 72.dp).height(16.dp))
+                }
+                Temporada.VERANO -> {
+                    BurbujasVerano(Modifier.fillMaxSize())
+                    OlasVerano(Modifier.fillMaxWidth().padding(start = 256.dp, top = 72.dp).height(16.dp))
+                }
+                else -> Unit
+            }
             Box(Modifier.fillMaxSize().padding(end = 24.dp, bottom = 24.dp), contentAlignment = Alignment.BottomEnd) {
-                DinexAssistantBubble(onClick = onAssistant)
+                DinexAssistantBubble(onClick = onAssistant, pagina = page)
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 DinexTopBar(streak = streak, name = name, email = email, profilePhoto = profilePhoto, onProfile = onProfile, onWalletClick = onWalletClick, onYupay = onYupay,
                     onMarket = onMarket, onTips = onTips, darkMode = darkMode, onToggleTheme = onToggleTheme)
-                // The dock floats over the page; scrollable screens add only end-of-list space.
-                Box(Modifier.weight(1f)) { content(PaddingValues(0.dp)) }
+                // El espacio final de cada lista deja visible el último elemento sobre la barra.
+                Box(Modifier.weight(1f).dinexImePadding()) { content(PaddingValues(0.dp)) }
+            }
+            when (LocalDinexTemporada.current) {
+                Temporada.NAVIDAD -> {
+                    NevadaNavidad(Modifier.fillMaxSize())
+                    LucesNavidad(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp).height(16.dp))
+                }
+                Temporada.SAN_VALENTIN -> {
+                    CorazonesValentin(Modifier.fillMaxSize())
+                    GuirnaldaValentin(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp).height(16.dp))
+                }
+                Temporada.HALLOWEEN -> {
+                    MurcielagosHalloween(Modifier.fillMaxSize())
+                    BanderinesHalloween(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp).height(16.dp))
+                }
+                Temporada.FIESTAS_PATRIAS -> {
+                    ConfetiPatrio(Modifier.fillMaxSize())
+                    BanderinesPatrios(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp).height(16.dp))
+                }
+                Temporada.VERANO -> {
+                    BurbujasVerano(Modifier.fillMaxSize())
+                    OlasVerano(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp).height(16.dp))
+                }
+                Temporada.CUMPLEANOS -> Unit
+                null -> Unit
             }
             Box(Modifier.align(Alignment.BottomCenter)) { BottomNavigation(page, onSelect = onSelectPage, onAdd = onAdd) }
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 100.dp).navigationBarsPadding()) { DinexAssistantBubble(onClick = onAssistant) }
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp).dinexFloatingControlInsets(88.dp)) { DinexAssistantBubble(onClick = onAssistant, pagina = page) }
         }
+        SelectorTemas(
+            if (wide) Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 24.dp).navigationBarsPadding()
+            else Modifier.align(Alignment.BottomStart).padding(start = 18.dp).dinexFloatingControlInsets(88.dp)
+        )
+        AvionRegistroCapa(Modifier.fillMaxSize())
     }
 }
 
@@ -313,30 +400,59 @@ internal fun DinexDesktopTopBar(
 }
 
 @Composable
-internal fun DinexAssistantBubble(onClick: () -> Unit) {
-    val pulse: State<Float> = if (LocalDinexReducedMotion.current) remember { mutableStateOf(1f) }
+internal fun DinexAssistantBubble(onClick: () -> Unit, pagina: Int = 0) {
+    val reducido = LocalDinexReducedMotion.current
+    val pulse: State<Float> = if (reducido) remember { mutableStateOf(1f) }
     else rememberInfiniteTransition(label = "assistant invitation").animateFloat(1f, 1.07f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "halo")
-    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(63.dp).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-            .clip(CircleShape).background(Brush.linearGradient(listOf(Green.copy(alpha = .22f), Mint))))
-        Surface(
-            modifier = Modifier.size(58.dp).clickable(onClick = onClick),
-            shape = CircleShape,
-            color = Card,
-            border = BorderStroke(1.dp, Green.copy(alpha = .28f)),
-            shadowElevation = 12.dp,
+    val temporada = LocalDinexTemporada.current
+    val frases = frasesMascota(temporada)
+    var frase by remember { mutableStateOf<String?>(null) }
+    var siguiente by remember { mutableStateOf(0) }
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    // Habla al aparecer, al cambiar de pantalla o de tema, y cada cierto tiempo.
+    LaunchedEffect(pagina, temporada, encima) {
+        kotlinx.coroutines.delay(if (encima) 0L else 1200L)
+        while (true) {
+            frase = frases[siguiente % frases.size]
+            siguiente++
+            kotlinx.coroutines.delay(4800L)
+            frase = null
+            kotlinx.coroutines.delay(45000L)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AnimatedVisibility(
+            visible = frase != null,
+            enter = fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 4 },
+            exit = fadeOut(tween(200)),
         ) {
-            Image(
-                painter = painterResource(Res.drawable.dinex_mascot_ai),
-                contentDescription = "Abrir Dinex IA, tu guía de dinero",
-                modifier = Modifier.fillMaxSize().padding(4.dp),
-                contentScale = ContentScale.Fit,
+            var ultima by remember { mutableStateOf("") }
+            frase?.let { ultima = it }
+            GloboMascota(ultima, Modifier.padding(end = 12.dp).clickable(onClick = onClick))
+        }
+        Box(Modifier.size(70.dp).hoverable(interaccion), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(69.dp).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
+                .clip(CircleShape).background(Brush.linearGradient(listOf(Green.copy(alpha = .22f), Mint))))
+            Surface(
+                modifier = Modifier.size(64.dp),
+                shape = CircleShape,
+                color = Card,
+                border = BorderStroke(1.dp, Green.copy(alpha = .28f)),
+                shadowElevation = 12.dp,
+            ) {}
+            MascotaDinex(
+                Modifier.size(70.dp).offset(y = (-2).dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+                temporada = temporada,
+                hablando = frase != null,
+                descripcion = "Abrir Dinex IA, tu guía de dinero",
+            )
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset((-4).dp, (-4).dp).size(11.dp)
+                    .clip(CircleShape).background(AppBg).padding(2.dp).clip(CircleShape).background(Lime)
             )
         }
-        Box(
-            Modifier.align(Alignment.BottomEnd).offset((-4).dp, (-4).dp).size(11.dp)
-                .clip(CircleShape).background(AppBg).padding(2.dp).clip(CircleShape).background(Lime)
-        )
     }
 }
 
@@ -348,42 +464,50 @@ internal fun DinexTopBar(
     val level = streakLevel(streak)
     var brandMenu by remember { mutableStateOf(false) }
     Surface(modifier = Modifier.statusBarsPadding(), color = AppBg.copy(alpha = .88f)) {
-        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clickable(onClickLabel = "Abrir menú de DINEX", onClick = { brandMenu = true })) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Celulares angostos o con letra grande (por ejemplo Honor X8b): todo se achica un poco
+        // y el nombre se recorta, para que la foto de perfil nunca se salga de la pantalla.
+        val compact = maxWidth < 400.dp
+        val tight = maxWidth < 350.dp
+        val button = if (tight) 34.dp else if (compact) 37.dp else 40.dp
+        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = if (compact) 10.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // El logo usa todo el espacio libre; si falta, la fecha se corta con "…".
+            Box(Modifier.weight(1f).clickable(onClickLabel = "Abrir menú de DINEX", onClick = { brandMenu = true })) {
             Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
                 painter = painterResource(Res.drawable.dinex_mascot_ai),
                 contentDescription = "Logo Dinex",
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                 contentScale = ContentScale.Fit,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 10.dp))
             Column {
-                Text(t("DINEX"), color = Night, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.2.sp)
-                Text(currentDateLabel(), color = Gray, fontSize = 10.sp)
+                Text(t("DINEX"), color = Night, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.2.sp, maxLines = 1, overflow = TextOverflow.Clip)
+                if (!tight) Text(currentDateLabel(), color = Gray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             }
             YupayBrandMenu(brandMenu, onDismiss = { brandMenu = false }, onOpen = { brandMenu = false; onYupay() })
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(4.dp))
             Surface(
                 modifier = Modifier.clickable(onClickLabel = "Ver mi racha y ahorro", role = Role.Button, onClick = onWalletClick),
                 shape = RoundedCornerShape(16.dp),
                 color = level.color.copy(alpha = .12f),
                 border = BorderStroke(1.dp, level.color.copy(alpha = .32f)),
             ) {
-                Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StreakBadge(level, 28.dp, locked = streak == 0)
-                    Spacer(Modifier.width(5.dp))
-                    Text("$streak", color = readableAccent(level.color), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                Row(Modifier.padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StreakBadge(level, if (compact) 24.dp else 28.dp, locked = streak == 0)
+                    Spacer(Modifier.width(if (compact) 3.dp else 5.dp))
+                    Text("$streak", color = readableAccent(level.color), fontWeight = FontWeight.Black, fontSize = 11.sp, maxLines = 1)
                 }
             }
-            Spacer(Modifier.width(4.dp))
-            TipsButton(onTips, 40.dp)
-            MarketButton(onMarket, 40.dp)
-            ThemeToggle(darkMode, onToggleTheme, 40.dp)
-            Spacer(Modifier.width(4.dp))
-            ProfilePhoto(name, profilePhoto, 44.dp, Modifier.clickable(onClickLabel = "Abrir perfil y accesibilidad", onClick = onProfile))
+            Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
+            TipsButton(onTips, button)
+            MarketButton(onMarket, button)
+            ThemeToggle(darkMode, onToggleTheme, button)
+            Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
+            ProfilePhoto(name, profilePhoto, if (tight) 36.dp else if (compact) 40.dp else 44.dp, Modifier.clickable(onClickLabel = "Abrir perfil y accesibilidad", onClick = onProfile))
+        }
         }
     }
 }
@@ -456,6 +580,8 @@ internal fun ProfileDialog(
     onOpenNotificationSettings: () -> Unit,
     profilePhoto: String,
     onProfilePhoto: (String?) -> Boolean,
+    birthDate: String = "",
+    onEditBirthDate: () -> Unit = {},
     onAutomation: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenLegal: (Int) -> Unit,
@@ -479,7 +605,7 @@ internal fun ProfileDialog(
         }, onSaved = {}, onError = { photoError = it },
     )
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(if (webSidePanel) Color.Transparent else AppBg)) {
+        BoxWithConstraints(Modifier.fillMaxSize().dinexImePadding().background(if (webSidePanel) Color.Transparent else AppBg)) {
         if (webSidePanel) Box(Modifier.fillMaxSize().clickable(onClick = onDismiss))
         val panelWidth = if (webSidePanel) maxOf(380.dp, minOf(560.dp, maxWidth * .34f)) else maxWidth
         val appearing = remember(webSidePanel) { MutableTransitionState(false) }
@@ -568,11 +694,21 @@ internal fun ProfileDialog(
                     ProfileSection("Preferencias") {
                         LanguagePicker(DinexI18n.language, onLanguage)
                         ProfileRowDivider()
+                        ProfileLinkRow(DinexNavigationIcons.Sparkle, "Cumpleaños",
+                            if (birthDate.length == 10) "${birthDate.substring(8, 10)}/${birthDate.substring(5, 7)}/${birthDate.substring(0, 4)}" else "Agregar fecha",
+                            onEditBirthDate)
+                        ProfileRowDivider()
                         ProfileSwitchRow(if (darkMode) DinexNavigationIcons.Moon else DinexNavigationIcons.Sun, "Modo oscuro", if (darkMode) "Gris carbón" else "Verde y blanco", darkMode, onDarkMode)
                         ProfileRowDivider()
                         ProfileSwitchRow(DinexNavigationIcons.Sparkle, "Reducir movimiento", "Menos animaciones", reduceMotion, onReduceMotion)
                         ProfileRowDivider()
                         ProfileSwitchRow(DinexNavigationIcons.Eye, "Texto más grande", "Respeta el tamaño del sistema", largeText, onLargeText)
+                        // iPhone: el botón de temas de prueba vive aquí, no en la pantalla principal.
+                        if (BOTON_TEMAS_DE_PRUEBA && selectorTemasEnPerfil) {
+                            val temaActual = LocalDinexTemporada.current
+                            ProfileRowDivider()
+                            ProfileLinkRow(DinexNavigationIcons.Sparkle, "Cambiar tema", etiquetaTema(temaActual), { SelectorTemasState.siguiente(temaActual) })
+                        }
                     }
                     if (notificationsSupported) ProfileSection("Recordatorios") {
                         ProfileSwitchRow(DinexNavigationIcons.Bell, "Aviso de presupuesto", "Cuando superes tu límite diario", budgetAlerts, onBudgetAlerts)
@@ -700,10 +836,11 @@ internal fun BottomNavigation(page: Int, onSelect: (Int) -> Unit, onAdd: () -> U
     val shape = RoundedCornerShape(32.dp)
     // Soft white glass surface with a green rim and accessible contrast.
     Surface(
-        modifier = Modifier.fillMaxWidth(.88f).widthIn(max = 540.dp).navigationBarsPadding().padding(bottom = 6.dp)
+        modifier = Modifier.fillMaxWidth(.88f).widthIn(max = 540.dp).dinexBottomBarInsets()
             .shadow(18.dp, shape, ambientColor = Green.copy(alpha = .10f), spotColor = NavigationAqua.copy(alpha = .10f))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Card.copy(alpha = .90f), CardRaised.copy(alpha = .82f)))),
+            .background(Brush.verticalGradient(listOf(Card.copy(alpha = .90f), CardRaised.copy(alpha = .82f))))
+            .marcoTemporada(32.dp, adorno = false),
         shape = shape,
         color = Color.Transparent,
         border = BorderStroke(1.dp, Brush.linearGradient(listOf(Green.copy(alpha = .28f), Border, Border))),
@@ -711,11 +848,26 @@ internal fun BottomNavigation(page: Int, onSelect: (Int) -> Unit, onAdd: () -> U
         Row(Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             BottomItem(DinexNavigationIcons.Home, "Inicio", page == 0, Modifier.weight(1f)) { onSelect(0) }
             BottomItem(DinexNavigationIcons.Movements, "Movimientos", page == 1, Modifier.weight(1.3f)) { onSelect(1) }
-            Box(Modifier.weight(1.05f), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1.05f).then(when (LocalDinexTemporada.current) {
+                Temporada.SAN_VALENTIN -> Modifier.haloBotonSanValentin()
+                Temporada.HALLOWEEN -> Modifier.haloBotonHalloween()
+                Temporada.FIESTAS_PATRIAS -> Modifier.haloBotonFiestasPatrias()
+                Temporada.VERANO -> Modifier.haloBotonVerano()
+                else -> Modifier
+            }), contentAlignment = Alignment.Center) {
                 val addInteraction = remember { MutableInteractionSource() }
+                val fondoAgregar = when (LocalDinexTemporada.current) {
+                    Temporada.NAVIDAD -> Modifier.background(botonNavidad).botonMasNavidad()
+                    Temporada.SAN_VALENTIN -> Modifier.background(botonSanValentin).botonMasSanValentin()
+                    Temporada.HALLOWEEN -> Modifier.background(botonHalloween).botonMasHalloween()
+                    Temporada.FIESTAS_PATRIAS -> Modifier.background(botonFiestasPatrias).botonMasFiestasPatrias()
+                    Temporada.VERANO -> Modifier.background(botonVerano).botonMasVerano()
+                    Temporada.CUMPLEANOS -> Modifier.background(Green)
+                    null -> Modifier.background(Green)
+                }
                 Box(
                     Modifier.dinexPress(addInteraction, .9f).size(54.dp).shadow(9.dp, CircleShape, spotColor = NavigationAqua.copy(alpha = .35f)).clip(CircleShape)
-                        .background(Green)
+                        .then(fondoAgregar)
                         .semantics { contentDescription = "Registrar gasto, ingreso o ahorro" }
                         .clickable(interactionSource = addInteraction, indication = LocalIndication.current, role = Role.Button, onClick = onAdd),
                     contentAlignment = Alignment.Center,
