@@ -78,6 +78,7 @@ private val DinexTranslations: Map<String, Pair<String, String>> = mapOf(
     "MI PERFIL" to ("MY PROFILE" to "ÑUQAMANTA"),
     "Quitar foto" to ("Remove photo" to "Siq'iyta qichuy"),
     "Preferencias" to ("Preferences" to "Akllanakuna"),
+    "Cambiar tema" to ("Change theme" to "Rikchayta tikray"),
     "Idioma" to ("Language" to "Simi"),
     "Elige el idioma de toda la app" to ("Choose the language for the whole app" to "Llapan app-paq simita akllay"),
     "Recordatorios" to ("Reminders" to "Yuyarichiykuna"),
