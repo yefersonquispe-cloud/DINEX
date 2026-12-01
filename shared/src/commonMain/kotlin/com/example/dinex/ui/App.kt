@@ -30,6 +30,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.dinex.ui.temporada.AvionRegistro
+import com.example.dinex.ui.temporada.LocalDinexTemporada
+import com.example.dinex.ui.temporada.SelectorTemasState
+import com.example.dinex.ui.temporada.temaElegidoOFecha
+import com.example.dinex.ui.temporada.temporadaPara
+import com.example.dinex.ui.temporada.Temporada
+import com.example.dinex.ui.temporada.CumpleanosFechaDialog
+import com.example.dinex.ui.temporada.CelebracionCumpleanos
+import com.example.dinex.ui.temporada.debePreguntarCumpleanos
+import com.example.dinex.ui.temporada.debeMostrarCumpleanos
+import com.example.dinex.ui.temporada.edadEn
+import com.example.dinex.ui.temporada.leerNacimiento
+import com.example.dinex.ui.temporada.MurcielagoEntradaHalloween
 
 /** View layer: navigation, screens and presentation-only dialog state. */
 @Composable
@@ -43,9 +56,21 @@ fun App(onThemeChanged: (Boolean) -> Unit = {}, onDataChanged: () -> Unit = {}, 
     SideEffect { onThemeChanged(state.darkMode || launchVisible) }
     LaunchedEffect(state.email, state.data, state.darkMode) { onDataChanged() }
     val density = LocalDensity.current
+    var diaVisible by remember { mutableIntStateOf(currentDayIndex()) }
+    val ownerApp = LocalLifecycleOwner.current
+    DisposableEffect(ownerApp) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) diaVisible = currentDayIndex() }
+        ownerApp.lifecycle.addObserver(observer)
+        onDispose { ownerApp.lifecycle.removeObserver(observer) }
+    }
+    val hoy = civilDateFromEpochDays(diaVisible)
+    val temporadaDeFecha = temporadaPara(hoy.year, hoy.month, hoy.day, state.data.birthDate)
+    val temporada = if (temporadaDeFecha == Temporada.CUMPLEANOS) Temporada.CUMPLEANOS
+        else temaElegidoOFecha(SelectorTemasState.elegido, temporadaDeFecha)
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale * if (state.largeText) 1.2f else 1f),
         LocalDinexReducedMotion provides state.reduceMotion,
+        LocalDinexTemporada provides temporada,
         LocalWebLayout provides webLayout,
     ) {
         MaterialTheme(colorScheme = colors, typography = if (webLayout) webTypography() else dinexTypography, shapes = dinexShapes) {
@@ -111,6 +136,25 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     var savingGoalId by remember { mutableStateOf<Int?>(null) }
     var goalToDelete by remember { mutableStateOf<SavingsGoal?>(null) }
     var walletBubbleOpen by remember { mutableStateOf(false) }
+    var birthdayEditor by remember { mutableStateOf(false) }
+    var birthdayPromptHandled by remember { mutableStateOf(false) }
+    var birthdayCelebration by remember { mutableStateOf(false) }
+    var challengeRevision by remember { mutableIntStateOf(0) }
+    var seasonalGoalName by remember { mutableStateOf("") }
+    val todayIndex = currentDayIndex()
+    val activeSeason = LocalDinexTemporada.current
+    LaunchedEffect(state.data.birthDate, todayIndex, activeSeason, state.initialBalanceRequired, welcomeGuideOpen) {
+        if (!birthdayPromptHandled && !state.initialBalanceRequired && !welcomeGuideOpen &&
+            debePreguntarCumpleanos(state.data.birthDate, model.birthdayDeferredDay(), todayIndex)) {
+            birthdayPromptHandled = true
+            birthdayEditor = true
+        }
+        val automatico = debeMostrarCumpleanos(state.data.birthDate, model.birthdayShownDay(), todayIndex)
+        if (automatico || (activeSeason == Temporada.CUMPLEANOS && SelectorTemasState.elegido != null)) {
+            birthdayCelebration = true
+            if (automatico) model.markBirthdayShown()
+        }
+    }
 
     val scanner = rememberReceiptScanner(
         onResult = { premiumLoading = null; scanResult = it; model.showMessage(null) },
@@ -143,11 +187,11 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                         else "La ubicación sigue apagada: permite el acceso a la ubicación para activarla.",
                     )
                 }
-                automation.consumePendingVoiceCommand()?.let { model.handleVoice(it, automation.currentLocationLabel()) }
+                automation.consumePendingVoiceCommand()?.let { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) } }
             }
         }
         owner.lifecycle.addObserver(observer)
-        automation.consumePendingVoiceCommand()?.let { model.handleVoice(it, automation.currentLocationLabel()) }
+        automation.consumePendingVoiceCommand()?.let { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) } }
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     val assistantModel = viewModel(key = "asistente-${state.email}") { AssistantViewModel(model) }
@@ -189,7 +233,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                     draft.doubts.forEach { Text("• $it", color = Gray, fontSize = 13.sp) }
                 }
             },
-            confirmButton = { Button(onClick = { model.confirmVoice(true, automation.currentLocationLabel()) }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text(t("Guardar")) } },
+            confirmButton = { Button(onClick = { conVuelo(model) { model.confirmVoice(true, automation.currentLocationLabel()) } }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text(t("Guardar")) } },
             dismissButton = { TextButton(onClick = { model.confirmVoice(false) }) { Text(t("Cancelar")) } },
         )
     }
@@ -213,6 +257,9 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                 onResolveReminder = { reminderToResolve = it },
                 onProfile = { profileOpen = true },
                 onYupay = { yupayOpen = true },
+                onSeasonalGoal = { seasonalGoalName = t(it); savingGoalId = null; savingDialog = true },
+                onCloseSeasonalChallenge = { model.closeChallenge(it); challengeRevision++ },
+                isSeasonalChallengeClosed = { theme -> challengeRevision.let { model.challengeClosedDay(theme) == todayIndex } },
             ),
             assistant = {
                 WebAssistantPage(assistant, assistantModel, data)
@@ -282,13 +329,18 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                             },
                             onMore = { automationDialog = true },
                             notificationsSupported = notificationsSupported, notificationsEnabled = notificationsEnabled,
-                            onEnableNotifications = { automation.requestSystemNotificationPermission() })
+                            onEnableNotifications = { automation.requestSystemNotificationPermission() },
+                            seasonalChallengeClosed = challengeRevision.let { activeSeason == null || model.challengeClosedDay(activeSeason.name) == todayIndex },
+                            onCloseSeasonalChallenge = { activeSeason?.let { model.closeChallenge(it.name) }; challengeRevision++ },
+                            onSeasonalGoal = { seasonalGoalName = t(it); savingGoalId = null; savingDialog = true },
+                            onSeasonalAnalysis = { model.selectPage(3) })
                     }
                 }
                 state.message?.let { InlineMessage(it, onDismiss = { model.showMessage(null) }) }
             }
         }
 
+        if (activeSeason == Temporada.HALLOWEEN) MurcielagoEntradaHalloween(Modifier.fillMaxSize())
         if (walletBubbleOpen) {
             Box(Modifier.fillMaxSize()) {
                 Box(
@@ -326,12 +378,12 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     )
     if (voiceDialog) VoiceCommandDialog(
         automation, onDismiss = { voiceDialog = false },
-        onVoice = { model.handleVoice(it, automation.currentLocationLabel()); voiceDialog = false },
+        onVoice = { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) }; voiceDialog = false },
         onMore = { voiceDialog = false; automationDialog = true },
     )
     if (automationDialog) AutomationDialog(
         automation, onDismiss = { automationDialog = false; locationSwitch++ },
-        onVoice = { model.handleVoice(it, automation.currentLocationLabel()); automationDialog = false },
+        onVoice = { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) }; automationDialog = false },
         onImport = { model.importNotifications(it, automation.currentLocationLabel()); automation.acknowledgeNotifications(it); automationDialog = false },
     )
     manualIncome?.let { income ->
@@ -339,7 +391,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
             isIncome = income,
             nextId = model.nextMovementId(),
             onDismiss = { manualIncome = null },
-            onSave = { model.saveMovement(it); manualIncome = null },
+            onSave = { movimiento -> conVuelo(model) { model.saveMovement(movimiento) }; manualIncome = null },
             onScan = { manualIncome = null; scanner() }
         )
     }
@@ -348,9 +400,10 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
             onDismiss = { scanResult = null; model.showMessage("Foto descartada") },
             onSave = { model.saveMovement(it); scanResult = null })
     }
-    if (savingDialog) SavingDialog(available = state.availableBalance, goals = goals, initialGoalId = savingGoalId,
-        onDismiss = { savingDialog = false }, onSave = { entry -> if (model.saveSaving(entry)) {
+    if (savingDialog) SavingDialog(available = state.availableBalance, goals = goals, initialGoalId = savingGoalId, currentPurpose = seasonalGoalName,
+        onDismiss = { savingDialog = false; seasonalGoalName = "" }, onSave = { entry -> if (model.saveSaving(entry)) {
             savingDialog = false; goalDetails = true
+            seasonalGoalName = ""
             selectedGoalId = model.state.value.lastSavedGoalId
         } })
     if (goalDetails) {
@@ -368,7 +421,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     state.pendingExpense?.let { pending ->
         AlertDialog(onDismissRequest = model::cancelPendingExpense, title = { Text(t("¿Deseas continuar?")) }, text = {
             Text(t("Ya alcanzaste tu límite diario de {0}. Registrar {1} por {2} aumentará tu gasto de hoy. No se guardará hasta que confirmes.", money(dailyLimit.toDouble()), pending.title, money(pending.amount)))
-        }, confirmButton = { Button(onClick = model::confirmPendingExpense) { Text(t("Sí, registrar gasto")) } }, dismissButton = { TextButton(onClick = model::cancelPendingExpense) { Text(t("Cancelar gasto")) } })
+        }, confirmButton = { Button(onClick = { conVuelo(model) { model.confirmPendingExpense() } }) { Text(t("Sí, registrar gasto")) } }, dismissButton = { TextButton(onClick = model::cancelPendingExpense) { Text(t("Cancelar gasto")) } })
     }
     state.budgetWarning?.let { warning ->
         BudgetWarningDialog(
@@ -390,13 +443,14 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
             when (action) {
                 GuideAction.Automation -> automationDialog = true
                 GuideAction.Market -> marketOpen = true
+                GuideAction.Tips -> tipsOpen = true
                 GuideAction.Assistant -> assistantOpen = true
             }
         },
     )
     legalTab?.let { LegalDialog(it) { legalTab = null } }
     if (assistantOpen) Dialog(onDismissRequest = { assistantOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize().dinexFullScreenDialogInsets().padding(16.dp), contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxWidth().widthIn(max = 700.dp).heightIn(max = maxHeight - 24.dp).height(maxHeight.coerceAtMost(760.dp)),
                 shape = RoundedCornerShape(28.dp), color = Card, shadowElevation = 20.dp) {
                 Column {
@@ -467,6 +521,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
         onRequestNotifications = { automation.requestSystemNotificationPermission() },
         onOpenNotificationSettings = { automation.openAppDetailsSettings() },
         profilePhoto = state.profilePhoto, onProfilePhoto = model::setProfilePhoto,
+        birthDate = data.birthDate, onEditBirthDate = { birthdayEditor = true },
         onAutomation = { profileOpen = false; automationDialog = true },
         onOpenGuide = { profileOpen = false; welcomeGuideOpen = true },
         onOpenLegal = { legalTab = it },
@@ -485,5 +540,23 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
         onLanguage = model::setLanguage,
         webSidePanel = LocalWebLayout.current && maxWidth >= WebDesktopMinWidth,
     ) }
+    if (birthdayEditor) CumpleanosFechaDialog(data.birthDate,
+        onDismiss = { birthdayEditor = false; if (data.birthDate.isBlank()) model.deferBirthday() },
+        onSave = { model.setBirthDate(it); birthdayEditor = false })
+    if (birthdayCelebration) {
+        val birth = leerNacimiento(data.birthDate)
+        val hoy = civilDateFromEpochDays()
+        CelebracionCumpleanos(name, birth?.let { edadEn(it, hoy) } ?: 21, hoy.year,
+            onDismiss = { birthdayCelebration = false })
+    }
     premiumLoading?.let { PremiumLoadingDialog(it) }
+}
+
+// La moneda (gasto) o el billete (ingreso) vuela solo cuando se registra un movimiento
+// nuevo a mano o por voz; editar, escanear, importar o pagar recordatorios no la lanza.
+private fun conVuelo(model: DinexViewModel, registrar: () -> Unit) {
+    val antes = model.state.value.data.movements.maxOfOrNull { it.id } ?: 0
+    registrar()
+    val nuevo = model.state.value.data.movements.maxByOrNull { it.id }
+    if (nuevo != null && nuevo.id > antes) AvionRegistro.lanzar(nuevo.income)
 }
