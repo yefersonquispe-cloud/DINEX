@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -86,12 +87,25 @@ internal fun SpendingPlacesSection(
     val places = remember(movements) { spendingPlaces(movements) }
     val named = remember(movements) { namedSpendingPlaces(movements) }
     DinexCard(accent = Red) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(t("¿Dónde gastas más?"), color = Night, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(t("Mapa de calor de tus lugares"), color = Gray, fontSize = 11.sp)
+        if (places.isEmpty()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .background(Red.copy(alpha = if (DinexThemeState.dark) .16f else .10f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(DinexNavigationIcons.MapPin, contentDescription = null, tint = Red, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(t("¿Dónde gastas más?"), modifier = Modifier.fillMaxWidth(), color = Night, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+                Text(t("Mapa de calor de tus lugares"), modifier = Modifier.fillMaxWidth(), color = Gray, fontSize = 11.sp, textAlign = TextAlign.Center)
             }
-            if (places.isNotEmpty()) {
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("¿Dónde gastas más?"), color = Night, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(t("Mapa de calor de tus lugares"), color = Gray, fontSize = 11.sp)
+                }
                 Text(countLabel(places.size, "lugar", "lugares"), color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -119,21 +133,32 @@ internal fun SpendingPlacesSection(
                 )
             }
             !locationAvailable -> {
-                Text(
-                    "Activa la ubicación y Dinex guardará el lugar de cada gasto para armar tu mapa de calor.",
-                    color = Gray, fontSize = 12.sp, lineHeight = 17.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onRequestLocation,
-                    colors = ButtonDefaults.buttonColors(containerColor = Red),
-                ) { Text("Permitir ubicación", fontWeight = FontWeight.Bold) }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        t("Activa la ubicación y Dinex guardará el lugar de cada gasto para armar tu mapa de calor."),
+                        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+                        color = Gray, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onRequestLocation,
+                        modifier = Modifier.widthIn(min = 200.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (DinexThemeState.dark) Color(0xFFAD4052) else Red,
+                            contentColor = Color.White,
+                        ),
+                    ) { Text(t("Permitir ubicación"), color = Color.White, fontWeight = FontWeight.Bold) }
+                }
             }
             else -> {
-                Text(
-                    "Aún no hay gastos con ubicación. Registra un gasto y el lugar se guardará automáticamente.",
-                    color = Gray, fontSize = 12.sp, lineHeight = 17.sp,
-                )
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        t("Aún no hay gastos con ubicación. Registra un gasto y el lugar se guardará automáticamente."),
+                        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+                        color = Gray, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
         if (named.isNotEmpty()) {
