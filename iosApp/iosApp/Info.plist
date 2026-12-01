@@ -4,9 +4,26 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Dinex usa la cámara para reconocer productos y registrar gastos automáticamente.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
+			</array>
+		</dict>
+	</array>
 	<key>GEMINI_API_KEY</key>
 	<string>$(GEMINI_API_KEY)</string>
+	<key>GOOGLE_IOS_CLIENT_ID</key>
+	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Dinex usa la cámara para escanear boletas y registrar tus gastos.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Dinex guarda dónde hiciste cada gasto para mostrarte tu mapa de gastos. Es opcional y puedes apagarlo cuando quieras.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dinex usa el micrófono solo mientras dictas un gasto o ingreso, por ejemplo: «registra 20 soles en comida».</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Dinex convierte tu voz en texto para registrar gastos e ingresos sin escribir.</string>
 </dict>
 </plist>

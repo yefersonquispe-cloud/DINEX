@@ -16,24 +16,14 @@ actual fun rememberGeminiAssistant(): GeminiAssistant = remember {
             return runCatching {
                 requestIosGemini(
                     apiKey = apiKey,
-                    prompt = """
-                        Eres Dinex IA, un asistente de finanzas personales para usuarios de Perú. Responde en español claro,
-                        con montos en soles y recomendaciones breves, concretas y prudentes. No inventes movimientos.
-                        Compara categorías con montos cuando pregunten dónde gastan más. Para evaluar una compra, calcula
-                        el saldo posterior y considera recordatorios, límite diario y racha. Para un plan, da tres pasos
-                        medibles. No uses Markdown, asteriscos ni encabezados decorativos.
-
-                        RESUMEN FINANCIERO:
-                        $financialContext
-
-                        PREGUNTA DEL USUARIO:
-                        $message
-                    """.trimIndent(),
+                    systemInstruction = dinexAiSystemInstruction(),
+                    temperature = 0.4,
+                    prompt = "Contexto actual de Dinex:\n$financialContext\n\nPregunta del usuario:\n$message",
                 )
             }.fold(
-                onSuccess = { GeminiReply(it.replace("**", "").replace("###", ""), successful = true) },
+                onSuccess = { GeminiReply(cleanAiText(it), successful = true) },
                 onFailure = {
-                    GeminiReply("No pude conectar con Gemini: ${it.message ?: "error de red"}", successful = false)
+                    GeminiReply("No pude conectar con Gemini. Revisa tu internet e inténtalo otra vez.", successful = false)
                 },
             )
         }

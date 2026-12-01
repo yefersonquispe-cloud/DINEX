@@ -15,6 +15,8 @@ data class CapturedTransaction(
 interface DeviceAutomation {
     val voiceAvailable: Boolean
     val notificationReaderAvailable: Boolean
+    /** false en iPhone: Apple no deja leer las notificaciones de otras apps. */
+    val notificationReaderSupported: Boolean get() = true
     /** Ubicación lista para usar: permiso concedido y no apagada desde Dinex. */
     val locationAvailable: Boolean
     /** true si este equipo puede guardar la ubicación de los gastos (solo Android). */

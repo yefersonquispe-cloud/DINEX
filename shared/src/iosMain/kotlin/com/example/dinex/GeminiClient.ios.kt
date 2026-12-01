@@ -39,11 +39,16 @@ internal suspend fun requestIosGemini(
     prompt: String,
     imageBase64: String? = null,
     maxOutputTokens: Int = 700,
+    systemInstruction: String? = null,
+    temperature: Double = 0.15,
+    // Tipo del archivo adjunto: foto (image/jpeg) o audio (audio/wav) para el dictado.
+    inlineMimeType: String = "image/jpeg",
 ): String {
     var lastFailure: Throwable? = null
-    for (model in if (imageBase64 == null) iosFastGeminiModels else iosVisionGeminiModels) {
+    val models = if (imageBase64 == null || inlineMimeType.startsWith("audio/")) iosFastGeminiModels else iosVisionGeminiModels
+    for (model in models) {
         try {
-            return requestIosGeminiModel(model, apiKey, prompt, imageBase64, maxOutputTokens)
+            return requestIosGeminiModel(model, apiKey, prompt, imageBase64, maxOutputTokens, systemInstruction, temperature, inlineMimeType)
         } catch (failure: IosGeminiModelUnavailable) {
             lastFailure = failure
         }
@@ -58,6 +63,9 @@ private suspend fun requestIosGeminiModel(
     prompt: String,
     imageBase64: String?,
     maxOutputTokens: Int,
+    systemInstruction: String?,
+    temperature: Double,
+    inlineMimeType: String,
 ): String = suspendCancellableCoroutine { continuation ->
     val url = NSURL.URLWithString(
         "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent",
@@ -68,7 +76,7 @@ private suspend fun requestIosGeminiModel(
     val parts = buildString {
         append('[')
         if (imageBase64 != null) {
-            append("{\"inline_data\":{\"mime_type\":\"image/jpeg\",\"data\":\"")
+            append("{\"inline_data\":{\"mime_type\":\"$inlineMimeType\",\"data\":\"")
             append(imageBase64)
             append("\"}},")
         }
@@ -76,7 +84,8 @@ private suspend fun requestIosGeminiModel(
         append(prompt.jsonEscape())
         append("\"}]")
     }
-    val body = """{"contents":[{"role":"user","parts":$parts}],"generationConfig":{"temperature":0.15,"maxOutputTokens":$maxOutputTokens}}"""
+    val instruction = systemInstruction?.let { "\"systemInstruction\":{\"parts\":[{\"text\":\"${it.jsonEscape()}\"}]}," }.orEmpty()
+    val body = """{$instruction"contents":[{"role":"user","parts":$parts}],"generationConfig":{"temperature":$temperature,"maxOutputTokens":$maxOutputTokens}}"""
     val request = NSMutableURLRequest.requestWithURL(url).apply {
         HTTPMethod = "POST"
         setValue("application/json; charset=UTF-8", forHTTPHeaderField = "Content-Type")
@@ -113,16 +122,21 @@ private fun ByteArray.toNSData(): NSData = usePinned { pinned ->
     NSData.create(bytes = pinned.addressOf(0), length = size.toULong())
 }
 
-private fun String.jsonEscape(): String = buildString(length + 16) {
-    var cursor = 0
-    while (cursor < length) {
-        when (val char = this@jsonEscape[cursor++]) {
-            '\\' -> append("\\\\")
-            '"' -> append("\\\"")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            else -> append(char)
+private fun String.jsonEscape(): String {
+    // Ojo: dentro de buildString, "length" sería el largo del texto nuevo (0).
+    // Por eso se usa el largo del texto original; antes Gemini recibía la pregunta vacía.
+    val original = this
+    return buildString(original.length + 16) {
+        for (char in original) {
+            when {
+                char == '\\' -> append("\\\\")
+                char == '"' -> append("\\\"")
+                char == '\n' -> append("\\n")
+                char == '\r' -> append("\\r")
+                char == '\t' -> append("\\t")
+                char < ' ' -> append("\\u").append(char.code.toString(16).padStart(4, '0'))
+                else -> append(char)
+            }
         }
     }
 }
