@@ -359,6 +359,7 @@ private fun AiReportDialog(message: ChatMessage, onDismiss: () -> Unit, onSend: 
     var comment by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dinexImePadding(),
         title = { Text(t("Reportar respuesta"), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -41,7 +41,7 @@ internal suspend fun askDinexAiProxy(
     }
     val json = runCatching { parseJson(response.body) as? Map<*, *> }.getOrNull().orEmpty()
     val remaining = (json["remaining"] as? Number)?.toInt()
-    val text = (json["text"] as? String)?.replace("**", "")?.replace("###", "")?.trim().orEmpty()
+    val text = (json["text"] as? String)?.let(::cleanAiText).orEmpty()
     if (response.status in 200..299 && text.isNotBlank()) {
         return DinexAiProxyReply(GeminiReply(text, engine = GeminiEngine.CLOUD), remaining)
     }
