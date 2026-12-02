@@ -167,7 +167,7 @@ private fun DailyTipCard() {
             Text(
                 "Otro consejo",
                 color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White)
+                modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(50)).background(Color.White)
                     .clickable(role = Role.Button, onClickLabel = "Mostrar otro consejo") { offset++ }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
