@@ -1,5 +1,7 @@
 package com.example.dinex
 
+import kotlin.math.roundToLong
+
 internal interface DinexStore {
     fun get(key: String): String?
     fun put(key: String, value: String?)
@@ -39,7 +41,33 @@ internal fun FinancialData.savingGoals(): List<SavingsGoal> = goals.ifEmpty {
 internal fun FinancialData.activeStreak(today: Int = currentDayIndex()): Int =
     if (streakDay == today || streakDay == today - 1) streak else 0
 
-internal fun FinancialData.availableBalance(): Double = movements.sumOf { if (it.income) it.amount else -it.amount } - savings
+/** Lo que la alcancía Yupay aportó a las metas que siguen existiendo (nunca más de lo que tiene cada meta). */
+internal fun FinancialData.yupaySavedTotal(): Double =
+    savingGoals().sumOf { goal -> minOf((yupay.saved[goal.id] ?: 0L) / 100.0, goal.saved).coerceAtLeast(0.0) }
+
+/** Las monedas de la alcancía no salen del saldo: solo se descuenta lo que la persona separó desde Dinex. */
+internal fun FinancialData.availableBalance(): Double =
+    movements.sumOf { if (it.income) it.amount else -it.amount } - (savings - yupaySavedTotal())
+
+/**
+ * Versiones anteriores registraban las monedas de la alcancía como ingresos ("yupay:<id>").
+ * Se quitan de los movimientos y su monto pasa a contarse como aporte de la alcancía a las metas,
+ * así el saldo disponible y el avance de cada meta no cambian.
+ */
+internal fun FinancialData.withoutYupayMovements(): FinancialData {
+    val old = movements.filter { it.income && it.method == "Alcancía Yupay" && it.location.startsWith("yupay:") }
+    if (old.isEmpty()) return this
+    var pending = (old.sumOf { it.amount } * 100).roundToLong()
+    val saved = yupay.saved.toMutableMap()
+    val goals = savingGoals()
+    for (goal in goals.sortedBy { if (it.id == yupay.goalId) 0 else 1 }) {
+        if (pending <= 0) break
+        val room = (goal.saved * 100).roundToLong() - (saved[goal.id] ?: 0L)
+        val add = minOf(pending, room).coerceAtLeast(0L)
+        if (add > 0) { saved[goal.id] = (saved[goal.id] ?: 0L) + add; pending -= add }
+    }
+    return copy(movements = movements - old.toSet(), yupay = yupay.copy(saved = saved))
+}
 
 /** Each profile is one atomic SQLite row, preventing partial saves and account mixing. */
 internal class DinexRepository(
@@ -150,18 +178,18 @@ private fun packFields(fields: List<String>): String = fields.joinToString("") {
 
 /** Campo final del bloque de presupuestos: el lector anterior ignora el elemento suelto. */
 private fun packYupay(settings: YupaySettings): List<String> =
-    if (!settings.linked && settings.goal == null && settings.goalId == null && settings.lastCoinId < 0) emptyList()
+    if (!settings.linked && settings.goal == null && settings.goalId == null && settings.lastCoinId < 0 && settings.saved.isEmpty()) emptyList()
     else listOf("yupay:v2:" + packFields(listOf(
         settings.linked.toString(), settings.goal?.name.orEmpty(), settings.goal?.targetCents?.toString().orEmpty(),
         settings.goalId?.toString().orEmpty(), settings.lastCoinId.toString(),
-    )))
+    ) + if (settings.saved.isEmpty()) emptyList() else listOf(packFields(settings.saved.entries.flatMap { listOf(it.key.toString(), it.value.toString()) }))))
 
 private fun unpackYupay(raw: String?): YupaySettings {
     val fields = unpackFields(raw).orEmpty()
     val last = fields.lastOrNull().orEmpty()
     if (fields.size % 2 != 1 || !(last.startsWith("yupay:v1:") || last.startsWith("yupay:v2:"))) return YupaySettings()
     val values = unpackFields(last.drop(9)) ?: return YupaySettings()
-    if (values.size != 3 && values.size != 5) return YupaySettings()
+    if (values.size != 3 && values.size != 5 && values.size != 6) return YupaySettings()
     val goal = values[2].toIntOrNull()?.takeIf { it > 0 }?.let { target ->
         values[1].takeIf { it.isNotBlank() && it.length <= 40 }?.let { YupayGoal(it, target) }
     }
@@ -169,6 +197,11 @@ private fun unpackYupay(raw: String?): YupaySettings {
         linked = values[0] == "true", goal = goal,
         goalId = values.getOrNull(3)?.toIntOrNull()?.takeIf { it > 0 },
         lastCoinId = values.getOrNull(4)?.toIntOrNull()?.coerceAtLeast(-1) ?: -1,
+        saved = unpackFields(values.getOrNull(5)).orEmpty().chunked(2).mapNotNull { pair ->
+            val id = pair[0].toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+            val cents = pair.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+            id to cents
+        }.toMap(),
     )
 }
 
@@ -236,7 +269,7 @@ internal fun unpackProfileOrNull(raw: String?): FinancialData? {
         nextGoalId = fields.getOrNull(13)?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         yupay = unpackYupay(fields.getOrNull(10)),
         birthDate = fields.getOrNull(14).orEmpty(),
-    )
+    ).withoutYupayMovements()
 }
 
 /** Copia para la nube: sin ilustraciones de metas (pesan mucho y Firestore admite hasta 1 MB por documento). */

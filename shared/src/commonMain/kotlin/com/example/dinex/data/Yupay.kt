@@ -7,12 +7,15 @@ internal data class YupayGoal(val name: String, val targetCents: Int)
 /**
  * [goalId]: meta de Dinex que recibe lo que entra en la alcancía (null = no se suma a ninguna).
  * [lastCoinId]: última moneda ya guardada como ahorro; -1 = todavía no se tomó el punto de partida.
+ * [saved]: céntimos que la alcancía aportó a cada meta (id de la meta → céntimos). Ese dinero está en
+ * el cajón físico, no en el saldo de Dinex: suma al avance de la meta pero no se descuenta del saldo disponible.
  */
 internal data class YupaySettings(
     val linked: Boolean = false,
     val goal: YupayGoal? = null,
     val goalId: Int? = null,
     val lastCoinId: Int = -1,
+    val saved: Map<Int, Long> = emptyMap(),
 )
 internal val yupayCoins = listOf(10, 20, 50, 100, 200, 500)
 internal fun yupayMoney(cents: Long): String = "S/ ${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"

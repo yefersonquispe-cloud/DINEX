@@ -308,6 +308,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                             dailyLimit = dailyLimit.toDouble(),
                         )
                         else -> HomePage(movements, dailyLimit, streak, savings, countLabel(goals.size, "meta", "metas"), goals.sumOf { it.target },
+                            fromYupay = data.yupaySavedTotal(),
                             onDailyLimitChange = model::setDailyLimit,
                             onHistory = { model.selectPage(1) }, onAdd = { quickAdd = true }, onGoalDetails = { selectedGoalId = null; goalDetails = true },
                             goals = goals, onOpenGoal = { selectedGoalId = it; goalDetails = true },
@@ -510,6 +511,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     }
     if (profileOpen) BoxWithConstraints(Modifier.fillMaxSize()) { ProfileDialog(
         name, state.email.orEmpty(), streak, savings, movements,
+        fromYupay = state.data.yupaySavedTotal(),
         onDismiss = { profileOpen = false }, onLogout = { profileOpen = false; automation.setHotwordEnabled(false); model.logout() },
         reduceMotion = state.reduceMotion, onReduceMotion = model::setReduceMotion,
         largeText = state.largeText, onLargeText = model::setLargeText,
