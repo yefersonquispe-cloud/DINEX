@@ -863,7 +863,10 @@ internal class DinexViewModel(
                         catch (_: Throwable) { showMessage(t("¡Cumpliste «{0}»! Libera el cajón desde Dinex YUPAY.", reached)) }
                     }
                     // La pantalla OLED de la alcancía muestra la meta elegida y su avance.
-                    syncYupayGoal()
+                    try { syncYupayGoal() }
+                    catch (cancel: CancellationException) { throw cancel }
+                    catch (access: YupayAccessException) { throw access }
+                    catch (_: Throwable) { }
                     wait = 15_000L
                 } catch (cancel: CancellationException) { throw cancel }
                 catch (_: YupayAccessException) { wait = 300_000L }
@@ -873,7 +876,7 @@ internal class DinexViewModel(
         }
     }
 
-    /** Última meta enviada a la pantalla del ESP32 ("nombre|ahorrado|objetivo"): solo se manda si cambió. */
+    /** Última meta enviada a la pantalla del ESP32 ("correo|id|nombre|ahorrado|objetivo"): solo se manda si cambió. */
     private var yupayGoalSent: String? = null
 
     private suspend fun syncYupayGoal() {
@@ -882,7 +885,7 @@ internal class DinexViewModel(
         val name = goal?.name.orEmpty()
         val saved = goal?.let { kotlin.math.round(it.saved * 100).toLong() } ?: 0L
         val target = goal?.let { kotlin.math.round(it.target * 100).toLong() } ?: 0L
-        val sign = "$name|$saved|$target"
+        val sign = "${value.email}|${data.yupay.goalId}|$name|$saved|$target"
         if (sign == yupayGoalSent) return
         yupayApi.sendGoal(name, saved, target)
         yupayGoalSent = sign

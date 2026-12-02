@@ -115,6 +115,14 @@ class YupayTest {
     }
 
     @Test
+    fun goalBodyEscapesNameAndWritesNumericCents() {
+        assertEquals(
+            """{"nombre":"A\"b\\c","ahorrado_cent":123,"objetivo_cent":456}""",
+            yupayGoalBody("""A"b\c""", 123, 456)
+        )
+    }
+
+    @Test
     fun goalTravelsWithTheProfileWithoutTouchingMoney() {
         val before = FinancialData(savings = 50.0, categoryBudgets = mapOf("Comida" to 300.0), goals = listOf(SavingsGoal(1, "Laptop", 3000.0, 50.0)), nextGoalId = 2)
         val data = before.copy(yupay = YupaySettings(true, YupayGoal("Mi bici: 2|3", 25_050)))
