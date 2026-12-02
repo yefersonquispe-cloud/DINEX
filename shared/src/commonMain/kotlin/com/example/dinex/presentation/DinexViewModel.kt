@@ -847,15 +847,19 @@ internal class DinexViewModel(
         while (true) {
             val email = value.email ?: return
             val settings = value.data.yupay
-            if (settings.linked && settings.goalId != null) {
+            if (settings.linked) {
                 try {
-                    val reached = applyYupayCoins(email, yupayApi.newCoins(settings.lastCoinId))
-                    // Meta cumplida: el cajón se libera solo (servo a 0°) para que puedas sacar el dinero.
-                    if (reached != null) try {
-                        yupayApi.command(YupayCommand.OFF)
-                        showMessage(t("¡Cumpliste «{0}»! Tu alcancía liberó el cajón.", reached))
-                    } catch (cancel: CancellationException) { throw cancel }
-                    catch (_: Throwable) { showMessage(t("¡Cumpliste «{0}»! Libera el cajón desde Dinex YUPAY.", reached)) }
+                    if (settings.goalId != null) {
+                        val reached = applyYupayCoins(email, yupayApi.newCoins(settings.lastCoinId))
+                        // Meta cumplida: el cajón se libera solo (servo a 0°) para que puedas sacar el dinero.
+                        if (reached != null) try {
+                            yupayApi.command(YupayCommand.OFF)
+                            showMessage(t("¡Cumpliste «{0}»! Tu alcancía liberó el cajón.", reached))
+                        } catch (cancel: CancellationException) { throw cancel }
+                        catch (_: Throwable) { showMessage(t("¡Cumpliste «{0}»! Libera el cajón desde Dinex YUPAY.", reached)) }
+                    }
+                    // La pantalla OLED de la alcancía muestra la meta elegida y su avance.
+                    syncYupayGoal()
                     wait = 15_000L
                 } catch (cancel: CancellationException) { throw cancel }
                 catch (_: YupayAccessException) { wait = 300_000L }
@@ -863,6 +867,21 @@ internal class DinexViewModel(
             }
             delay(wait)
         }
+    }
+
+    /** Última meta enviada a la pantalla del ESP32 ("nombre|ahorrado|objetivo"): solo se manda si cambió. */
+    private var yupayGoalSent: String? = null
+
+    private suspend fun syncYupayGoal() {
+        val data = value.data
+        val goal = data.savingGoals().firstOrNull { it.id == data.yupay.goalId }
+        val name = goal?.name.orEmpty()
+        val saved = goal?.let { kotlin.math.round(it.saved * 100).toLong() } ?: 0L
+        val target = goal?.let { kotlin.math.round(it.target * 100).toLong() } ?: 0L
+        val sign = "$name|$saved|$target"
+        if (sign == yupayGoalSent) return
+        yupayApi.sendGoal(name, saved, target)
+        yupayGoalSent = sign
     }
 
     /** Suma las monedas nuevas a la meta. Devuelve el nombre de la meta si con estas monedas se acaba de cumplir. */

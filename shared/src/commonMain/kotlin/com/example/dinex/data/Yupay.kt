@@ -124,6 +124,24 @@ internal fun parseYupayNewCoins(text: String): YupayNewCoins {
 internal enum class YupayCommand(val wire: String) { ON("on"), OFF("off"), STATUS("estado"), RESET("reset") }
 internal fun yupayCommandBody(command: YupayCommand) = "{\"cmd\":\"${command.wire}\"}"
 
+/** Texto seguro dentro de un JSON (comillas, barras y caracteres de control). */
+internal fun yupayJsonText(value: String): String = buildString {
+    append('"')
+    value.forEach { c ->
+        when {
+            c == '"' -> append("\\\"")
+            c == '\\' -> append("\\\\")
+            c < ' ' -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+            else -> append(c)
+        }
+    }
+    append('"')
+}
+
+/** Meta que se muestra en la pantalla OLED del ESP32. Sin meta: nombre vacío. */
+internal fun yupayGoalBody(name: String, savedCents: Long, targetCents: Long) =
+    "{\"nombre\":${yupayJsonText(name)},\"ahorrado_cent\":$savedCents,\"objetivo_cent\":$targetCents}"
+
 /** La cuenta no puede usar la alcancía: sin sesión, sesión vencida o cuenta no autorizada por el servidor. */
 internal class YupayAccessException(val forbidden: Boolean, val unverified: Boolean = false) : Exception(
     when {
@@ -167,6 +185,12 @@ internal class YupayApi(
     suspend fun live(): YupayLive = parseYupayLive(request("GET", "estado"))
     suspend fun history(): YupayHistory = parseYupayHistory(request("GET", "historial"))
     suspend fun newCoins(after: Int): YupayNewCoins = parseYupayNewCoins(request("GET", "monedas?desde=${after.coerceAtLeast(0)}"))
+
+    /** Manda la meta elegida a Node-RED, que la publica para la pantalla del ESP32. */
+    suspend fun sendGoal(name: String, savedCents: Long, targetCents: Long) {
+        val result = jsonMap(request("POST", "meta", yupayGoalBody(name, savedCents, targetCents)))
+        if (result["ok"] != true) throw YupayApiException("La alcancía no recibió la meta.")
+    }
 
     /** Las órdenes mueven el cajón físico: nunca se repiten solas. */
     suspend fun command(command: YupayCommand) {
