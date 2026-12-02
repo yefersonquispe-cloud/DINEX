@@ -144,7 +144,7 @@ internal fun FinancialData.assistantContext(): String {
         Periodo: historial completo. Cada movimiento incluye su fecha.
         Ingresos: ${money(income)}.
         Gastos: ${money(expenses)}.
-        Saldo disponible: ${money(income - expenses - savings)}.
+        Saldo disponible: ${money(availableBalance())}.
         Gasto de hoy: ${money(today)}; límite diario: ${money(dailyLimit.toDouble())}.
         Racha de ahorro: ${countLabel(activeStreak(), "día", "días")}.
         Ahorro acumulado: ${money(savings)}.

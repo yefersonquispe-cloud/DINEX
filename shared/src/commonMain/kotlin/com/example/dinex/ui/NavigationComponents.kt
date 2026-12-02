@@ -590,6 +590,8 @@ internal fun ProfileDialog(
     googleAvailable: Boolean,
     onLanguage: (DinexLanguage) -> Unit = {},
     webSidePanel: Boolean = false,
+    /** Parte del ahorro que puso la alcancía Yupay: está en el cajón, no sale del saldo. */
+    fromYupay: Double = 0.0,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     val income = movements.filter { it.income }.sumOf { it.amount }
@@ -674,7 +676,7 @@ internal fun ProfileDialog(
                     Surface(shape = RoundedCornerShape(RadiusLg), color = Card, border = BorderStroke(1.dp, Border), shadowElevation = 2.dp) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             Row(Modifier.height(IntrinsicSize.Min)) {
-                                ProfileFigure("Saldo disponible", moneyGrouped(income - expenses - savings), Night, DinexNavigationIcons.Wallet, Modifier.weight(1f))
+                                ProfileFigure("Saldo disponible", moneyGrouped(income - expenses - (savings - fromYupay)), Night, DinexNavigationIcons.Wallet, Modifier.weight(1f))
                                 VerticalDivider(color = Border)
                                 ProfileFigure("Ahorrado", moneyGrouped(savings), GreenDark, DinexNavigationIcons.Target, Modifier.weight(1f))
                             }

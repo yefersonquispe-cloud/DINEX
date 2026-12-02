@@ -252,4 +252,44 @@ class DinexViewModelTest {
         assertNull(parseDinexTransactionNotification("Yape", "Hola, ¿cómo estás?"))
         assertNull(parseDinexTransactionNotification("BCP", "Pagaste S/ 0"))
     }
+
+    @Test fun yupayCoinsGrowTheGoalWithoutTouchingTheBalanceOrMovements() {
+        val model = DinexViewModel(repository())
+        model.createAccount(account())
+        model.setInitialBalance(100.0)
+        assertTrue(model.saveSaving(SavingEntry(30.0, "Bici", 500.0), 100))
+        val goal = model.state.value.data.savingGoals().single()
+        model.setYupayGoal(goal.id)
+        // Primera lectura: solo marca el punto de partida.
+        model.applyYupayCoins("qa@dinex.test", YupayNewCoins(emptyList(), 10), 100)
+        model.applyYupayCoins("qa@dinex.test", YupayNewCoins(listOf(YupayCoinRow(11, 500, 2)), 11), 100)
+        val data = model.state.value.data
+        assertEquals(40.0, data.savingGoals().single().saved)
+        assertEquals(40.0, data.savings)
+        assertEquals(1, data.movements.size) // solo el saldo inicial: la alcancía no crea movimientos
+        assertEquals(70.0, data.availableBalance())
+        assertEquals(10.0, data.yupaySavedTotal())
+        // Al borrar la meta solo vuelve al saldo lo que se separó desde Dinex.
+        assertTrue(model.deleteSavingsGoal(goal.id))
+        assertEquals(100.0, model.state.value.data.availableBalance())
+        assertTrue(model.state.value.data.yupay.saved.isEmpty())
+    }
+
+    @Test fun oldYupayIncomeMovementsMoveOutOfTheMovementList() {
+        val old = FinancialData(
+            movements = listOf(
+                Movement(1, "Saldo inicial", "Ingreso", 100.0, true, 1, "Saldo inicial"),
+                Movement(2, "Alcancía Dinex Yupay (3 monedas)", "Ingreso", 7.0, true, 2, "Alcancía Yupay", "yupay:40"),
+            ),
+            savings = 37.0, goals = listOf(SavingsGoal(1, "Bici", 500.0, 37.0)), nextGoalId = 2,
+            yupay = YupaySettings(linked = true, goalId = 1, lastCoinId = 40),
+        )
+        val balanceBefore = old.movements.sumOf { if (it.income) it.amount else -it.amount } - old.savings
+        val migrated = unpackProfile(packProfile(old))
+        assertEquals(listOf(old.movements.first()), migrated.movements)
+        assertEquals(mapOf(1 to 700L), migrated.yupay.saved)
+        assertEquals(balanceBefore, migrated.availableBalance())
+        assertEquals(37.0, migrated.savingGoals().single().saved)
+        assertEquals(migrated, unpackProfile(packProfile(migrated)))
+    }
 }

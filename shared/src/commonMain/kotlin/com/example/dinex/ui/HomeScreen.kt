@@ -104,10 +104,12 @@ internal fun HomePage(
     onCloseSeasonalChallenge: () -> Unit = {},
     onSeasonalGoal: (String) -> Unit = {},
     onSeasonalAnalysis: () -> Unit = {},
+    /** Parte del ahorro que puso la alcancía Yupay: está en el cajón, no sale del saldo. */
+    fromYupay: Double = 0.0,
 ) {
     val income = movements.asSequence().filter { it.income }.sumOf { it.amount }
     val expenses = movements.asSequence().filterNot { it.income }.sumOf { it.amount }
-    val balance = income - expenses - savings
+    val balance = income - expenses - (savings - fromYupay)
     val savingRate = if (income > 0) ((income - expenses) / income * 100).toInt().coerceIn(-999, 999) else 0
     val today = movements.asSequence().filter { !it.income && it.isToday() }.sumOf { it.amount }
     val monthly = movements.filter { it.isInCurrentMonth() }

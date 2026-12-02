@@ -721,10 +721,14 @@ internal class DinexViewModel(
         val goal = goals.firstOrNull { it.id == id } ?: return false
         val remaining = goals.filterNot { it.id == id }
         val last = remaining.lastOrNull()
+        val yupay = value.data.yupay
+        // Lo que puso la alcancía sigue en el cajón físico: solo vuelve al saldo lo que se separó desde Dinex.
+        val fromYupay = minOf((yupay.saved[id] ?: 0L) / 100.0, goal.saved)
         persist(value.data.copy(goals = remaining, nextGoalId = maxOf(value.data.nextGoalId, (goals.maxOfOrNull { it.id } ?: 0) + 1), savings = remaining.sumOf { it.saved }, goalName = last?.name.orEmpty(),
-            goalTarget = last?.target ?: 0.0, goalArtwork = last?.artwork.orEmpty()))
+            goalTarget = last?.target ?: 0.0, goalArtwork = last?.artwork.orEmpty(),
+            yupay = yupay.copy(saved = yupay.saved - id, goalId = yupay.goalId.takeIf { it != id })))
         mutableState.value = value.copy(lastSavedGoalId = last?.id, goalCelebration = false, celebrationGoal = null,
-            message = t("Meta eliminada. {0} vuelven a tu saldo disponible.", money(goal.saved)))
+            message = t("Meta eliminada. {0} vuelven a tu saldo disponible.", money(goal.saved - fromYupay)))
         return true
     }
     fun setInitialBalance(amount: Double) {
@@ -839,8 +843,8 @@ internal class DinexViewModel(
     private val yupayApi by lazy { YupayApi(::yupayToken) }
 
     /**
-     * Opción 2 de YUPAY: mientras la sesión está abierta, lo que entra en la alcancía se registra
-     * como ingreso y se guarda en la meta elegida. El saldo disponible no cambia y el ahorro sube.
+     * YUPAY: mientras la sesión está abierta, lo que entra en la alcancía se suma a la meta elegida.
+     * La alcancía tiene su propio saldo e historial (en el servidor): no crea movimientos ni cambia el saldo disponible.
      */
     suspend fun keepYupaySaving() {
         var wait = 15_000L
@@ -900,28 +904,19 @@ internal class DinexViewModel(
         val cents = fresh.sumOf { it.cents.toLong() * it.count }
         if (cents <= 0) return null
         val amount = cents / 100.0
-        val coins = fresh.sumOf { it.count }
-        val date = civilDateFromEpochDays(today)
-        val movement = Movement(
-            id = nextMovementId(),
-            title = t("Alcancía Dinex Yupay") + " (" + countLabel(coins, "moneda", "monedas") + ")",
-            category = "Ingreso", amount = amount, income = true, day = date.day,
-            method = "Alcancía Yupay", location = "yupay:$lastId", month = date.month, year = date.year,
-        )
         val goals = old.savingGoals().map { if (it.id == goal.id) it.copy(saved = it.saved + amount) else it }
         val streak = when (old.streakDay) {
             today -> old.streak
             today - 1 -> old.streak + 1
             else -> 1
         }
-        // Un solo guardado: ingreso, ahorro en la meta y última moneda van juntos (no se suma dos veces).
+        // Un solo guardado: ahorro en la meta, aporte de la alcancía y última moneda van juntos (no se suma dos veces).
         persist(old.copy(
-            movements = listOf(movement) + old.movements,
             goals = goals,
             savings = goals.sumOf { it.saved },
             streak = streak,
             streakDay = today,
-            yupay = settings.copy(lastCoinId = lastId),
+            yupay = settings.copy(lastCoinId = lastId, saved = settings.saved + (goal.id to (settings.saved[goal.id] ?: 0L) + cents)),
         ))
         showMessage(t("Tu alcancía guardó {0} en «{1}»", money(amount), goal.name))
         val reached = goal.target > 0 && goal.saved < goal.target && goal.saved + amount >= goal.target
