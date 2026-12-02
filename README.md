@@ -11,7 +11,7 @@
 ![Web](https://img.shields.io/badge/Web-JS%20%7C%20Wasm-F7DF1E?logo=webassembly&logoColor=black)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?logo=firebase&logoColor=black)
 ![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![Video](https://img.shields.io/badge/Video%20demo-pendiente-lightgrey?logo=youtube)
+[![Video demo](https://img.shields.io/badge/Video%20demo-YouTube-FF0000?logo=youtube&logoColor=white)](https://youtu.be/N4qfPjO_xYE)
 
 [Demo web](https://dinex.tecsup20.site) · [Vitrina](https://vitrina.xrlabs.lat/proyectos/dinex-asistente-inteligente-de-finanzas-personales) · [Repositorio](https://github.com/yefersonquispe-cloud/DINEX)
 
@@ -37,7 +37,7 @@ DINEX ayuda a estudiantes y jóvenes trabajadores de 18 a 25 años a registrar, 
 | --- | --- |
 | Demo web | [dinex.tecsup20.site](https://dinex.tecsup20.site) |
 | Ficha en Vitrina | [vitrina.xrlabs.lat](https://vitrina.xrlabs.lat/proyectos/dinex-asistente-inteligente-de-finanzas-personales) |
-| Video demostrativo (YouTube) | Pendiente de publicación |
+| Video demostrativo (YouTube) | [youtu.be/N4qfPjO_xYE](https://youtu.be/N4qfPjO_xYE) |
 
 ## Funciones principales
 
