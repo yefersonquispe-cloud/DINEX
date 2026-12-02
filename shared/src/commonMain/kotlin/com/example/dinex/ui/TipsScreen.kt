@@ -13,11 +13,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -26,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,12 +83,16 @@ internal fun TipsScreen(data: FinancialData, onClose: () -> Unit, onAction: (Tip
                 item(key = "health") { HealthCard(health) }
                 item(key = "personal-title") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TipsSection("Para ti", t("{0} según tus números", countLabel(tips.size, "consejo", "consejos")))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TopicChip(t("Todos ({0})", tips.size), topic == null) { topic = null }
+                        TipsSection("Para ti", t("{0} según tus números", countLabel(tips.size, "consejo", "consejos")), personal = true)
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(end = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            item { TopicChip(t("Todos"), tips.size, topic == null) { topic = null } }
                             TipTopic.entries.forEach { option ->
                                 val count = tips.count { it.topic == option }
-                                if (count > 0) TopicChip("${option.label} ($count)", topic == option) { topic = option }
+                                if (count > 0) item { TopicChip(option.label, count, topic == option) { topic = option } }
                             }
                         }
                     }
@@ -236,39 +238,45 @@ private fun PersonalTipCard(tip: FinancialTip, done: Boolean, onDone: () -> Unit
         modifier = modifier,
         shape = RoundedCornerShape(RadiusMd),
         color = if (done) CardRaised else Card,
-        border = BorderStroke(1.dp, if (done) Border else tint.copy(alpha = .35f)),
+        border = BorderStroke(1.dp, Border),
     ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(if (done) Border else tint))
-            Column(Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TopicBadge(topicIcon(tip.topic), if (done) Gray else tint)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(tip.topic.label.uppercase(), color = if (done) Gray else tint, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
-                        Text(tip.title, color = if (done) Gray else Night, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                            textDecoration = if (done) TextDecoration.LineThrough else null)
-                    }
-                }
+        Row(Modifier.fillMaxWidth().padding(16.dp)) {
+            TopicBadge(topicIcon(tip.topic), if (done) Gray else tint)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).animateContentSize()) {
+                Text(tip.topic.label.uppercase(), color = if (done) Gray else tint, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.1.sp)
+                Spacer(Modifier.height(3.dp))
+                Text(tip.title, color = if (done) Gray else Night, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp,
+                    textDecoration = if (done) TextDecoration.LineThrough else null)
                 if (!done) {
                     Spacer(Modifier.height(8.dp))
                     Text(tip.body, color = NightSoft, fontSize = 13.sp, lineHeight = 19.sp)
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (!done && tip.action != null) {
-                        TextButton(onClick = { onAction(tip.action) }) { Text(tip.action.label, color = GreenDark, fontWeight = FontWeight.Bold) }
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50)).background(Green.copy(alpha = .14f))
+                                .clickable(role = Role.Button, onClickLabel = tip.action.label) { onAction(tip.action) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(tip.action.label, color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(DinexNavigationIcons.Chevron, null, tint = GreenDark, modifier = Modifier.size(14.dp))
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     Row(
-                        Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Checkbox, onClickLabel = if (done) "Marcar como pendiente" else "Marcar como hecho", onClick = onDone)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        Modifier.clip(RoundedCornerShape(50)).background(if (done) Lime.copy(alpha = .14f) else CardRaised)
+                            .clickable(role = Role.Checkbox, onClickLabel = if (done) "Marcar como pendiente" else "Marcar como hecho", onClick = onDone)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(20.dp).clip(CircleShape).background(if (done) Lime else Border.copy(alpha = .6f)),
+                            Modifier.size(18.dp).clip(CircleShape).background(if (done) Lime else Border),
                             contentAlignment = Alignment.Center,
-                        ) { if (done) Icon(DinexNavigationIcons.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                        ) { if (done) Icon(DinexNavigationIcons.Check, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
                         Spacer(Modifier.width(6.dp))
                         Text(if (done) "Hecho" else "Listo", color = if (done) Lime else Gray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
@@ -355,21 +363,38 @@ private fun DinexSlider(value: Float, range: ClosedFloatingPointRange<Float>, on
 }
 
 @Composable
-private fun TipsSection(title: String, subtitle: String) {
-    Column(Modifier.padding(horizontal = 4.dp)) {
-        Text(title, color = Night, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text(subtitle, color = Gray, fontSize = 12.sp)
+private fun TipsSection(title: String, subtitle: String, personal: Boolean = false) {
+    Column(Modifier.padding(horizontal = if (personal) 0.dp else 4.dp)) {
+        Text(title, color = Night, fontWeight = FontWeight.Bold, fontSize = if (personal) 18.sp else 17.sp)
+        Text(subtitle, color = Gray, fontSize = if (personal) 13.sp else 12.sp)
     }
 }
 
 @Composable
-private fun TopicChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TopicChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+        modifier = Modifier.height(40.dp),
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    count.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    color = if (selected) Color.White else Gray,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (selected) Color.White.copy(alpha = .18f) else Border.copy(alpha = .5f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        },
         shape = RoundedCornerShape(50),
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Green, selectedLabelColor = Color.White, labelColor = NightSoft),
+        border = BorderStroke(1.dp, if (selected) Green else Border),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = CardRaised, labelColor = NightSoft,
+            selectedContainerColor = Green, selectedLabelColor = Color.White,
+        ),
     )
 }
 
