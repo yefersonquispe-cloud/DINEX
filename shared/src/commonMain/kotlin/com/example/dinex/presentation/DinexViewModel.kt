@@ -127,6 +127,12 @@ internal class DinexViewModel(
         persist(value.data.copy(birthDate = date))
     }
 
+    fun setTransitFare(config: TransitFareConfig) {
+        if (transitFareCities.none { it.name == config.city } ||
+            !config.fare.isFinite() || config.fare <= 0 || !config.halfFare.isFinite() || config.halfFare <= 0) return
+        persist(value.data.copy(transitFare = config))
+    }
+
     /** Consultas a Dinex IA que le quedan hoy a la cuenta activa (máximo [DAILY_AI_QUERIES]). */
     override fun aiQueriesLeft(): Int = value.email?.let { (DAILY_AI_QUERIES - repository.aiQueriesToday(it)).coerceAtLeast(0) } ?: 0
     override fun recordAiQuery() {

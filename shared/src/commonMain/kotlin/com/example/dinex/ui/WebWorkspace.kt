@@ -136,6 +136,10 @@ internal class WebActions(
     val onExpense: () -> Unit,
     val onIncome: () -> Unit,
     val onScan: () -> Unit,
+    val onTransitFare: () -> Unit,
+    val onEditTransitFare: () -> Unit,
+    val transitFareUndoId: Int?,
+    val onUndoTransitFare: () -> Unit,
     val onImport: () -> Unit,
     val onExport: () -> Unit,
     val onDeleteMovement: (Movement) -> Unit,
@@ -318,7 +322,7 @@ internal fun WebWorkspace(
 
         // Aviso flotante (guardado, eliminado, errores…).
         val message = state.message
-        LaunchedEffect(message) {
+        LaunchedEffect(message, actions.transitFareUndoId) {
             if (message != null) { kotlinx.coroutines.delay(4_000); model.showMessage(null) }
         }
         AnimatedVisibility(
@@ -341,7 +345,9 @@ internal fun WebWorkspace(
                 Spacer(Modifier.width(12.dp))
                 Text(shown, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.width(10.dp))
-                TextButton(onClick = { model.showMessage(null) }) { Text("Cerrar", color = W.lime, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = {
+                    if (actions.transitFareUndoId != null) actions.onUndoTransitFare() else model.showMessage(null)
+                }) { Text(if (actions.transitFareUndoId != null) t("Deshacer") else "Cerrar", color = W.lime, fontWeight = FontWeight.SemiBold) }
             }
         }
 
@@ -538,6 +544,8 @@ private fun NewMovementButton(compact: Boolean, actions: WebActions) {
         DropdownMenu(open, { open = false }, containerColor = W.surface, shape = RoundedCornerShape(16.dp)) {
             MenuEntry("Registrar gasto", DinexNavigationIcons.ArrowDown, W.negative) { open = false; actions.onExpense() }
             MenuEntry("Registrar ingreso", DinexNavigationIcons.ArrowUp, W.positive) { open = false; actions.onIncome() }
+            MenuEntry(t("Pasaje"), DinexCategoryIcons.Transport, DinexCategoryIcons.colorForCategory("Transporte")) { open = false; actions.onTransitFare() }
+            MenuEntry(t("Cambiar ciudad o tarifa"), DinexCategoryIcons.Transport, W.ink2) { open = false; actions.onEditTransitFare() }
             HorizontalDivider(color = W.line, modifier = Modifier.padding(vertical = 4.dp))
             MenuEntry("Escanear comprobante", DinexNavigationIcons.ScanReceipt, W.ink2) { open = false; actions.onScan() }
             MenuEntry("Importar Excel o CSV", DinexNavigationIcons.Swap, W.ink2) { open = false; actions.onImport() }
@@ -701,6 +709,8 @@ private fun webCommands(darkMode: Boolean, actions: WebActions, toggleTheme: () 
     WebPage.entries.map { WebCommand("Ir a", it.title, it.subtitle, it.icon(), "pagina ${it.shortcut}") { go(it) } } + listOf(
         WebCommand("Acciones", "Registrar gasto", "Anota lo que acabas de pagar", DinexNavigationIcons.ArrowDown, "nuevo compra pagar", actions.onExpense),
         WebCommand("Acciones", "Registrar ingreso", "Sueldo, ventas o pagos recibidos", DinexNavigationIcons.ArrowUp, "nuevo cobro sueldo", actions.onIncome),
+        WebCommand("Acciones", t("Pasaje"), t("Registra tu pasaje de combi o bus"), DinexCategoryIcons.Transport, "bus combi transporte", actions.onTransitFare),
+        WebCommand("Preferencias", t("Cambiar ciudad o tarifa"), t("Edita tu pasaje"), DinexCategoryIcons.Transport, "bus combi pasaje", actions.onEditTransitFare),
         WebCommand("Acciones", "Ahorrar en una meta", "Separa dinero para tus metas", DinexNavigationIcons.Target, "meta guardar") { actions.onSave(null) },
         WebCommand("Ir a", "Dinex YUPAY", "Mi alcancía inteligente", DinexNavigationIcons.Target, "alcancia monedas esp32", actions.onYupay),
         WebCommand("Acciones", "Agregar recordatorio de pago", "DINEX te avisa antes de pagar", DinexNavigationIcons.Bell, "pago recibo", actions.onAddReminder),

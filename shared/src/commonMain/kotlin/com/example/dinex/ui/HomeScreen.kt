@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -94,8 +96,9 @@ internal fun HomePage(
     onOpenGoal: (Int) -> Unit = {},
     onScan: () -> Unit = {},
     onVoice: () -> Unit = {},
-    locationOn: Boolean = false,
-    onLocation: () -> Unit = {},
+    transitFare: TransitFareConfig? = null,
+    onTransitFare: () -> Unit = {},
+    onEditTransitFare: () -> Unit = {},
     onMore: () -> Unit = {},
     notificationsSupported: Boolean = false,
     notificationsEnabled: Boolean = true,
@@ -140,9 +143,10 @@ internal fun HomePage(
                 item { NotificationsNudge(onEnableNotifications) }
             }
             item {
-                // Accesos rápidos arriba de los ahorros: Escanear, Voz, Ubicación y Más.
+                // Accesos rápidos arriba de los ahorros.
                 val quick: @Composable () -> Unit = {
-                    QuickActions(onScan = onScan, onVoice = onVoice, locationOn = locationOn, onLocation = onLocation, onMore = onMore, wide = desktop)
+                    QuickActions(onScan = onScan, onVoice = onVoice, transitFare = transitFare,
+                        onTransitFare = onTransitFare, onEditTransitFare = onEditTransitFare, onMore = onMore, wide = desktop)
                 }
                 if (desktop) Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     quick()
@@ -438,8 +442,9 @@ private fun RetoEmblema(temporada: Temporada, paleta: RetoPaleta, lado: androidx
 private fun QuickActions(
     onScan: () -> Unit,
     onVoice: () -> Unit,
-    locationOn: Boolean,
-    onLocation: () -> Unit,
+    transitFare: TransitFareConfig?,
+    onTransitFare: () -> Unit,
+    onEditTransitFare: () -> Unit,
     onMore: () -> Unit,
     wide: Boolean = false,
 ) {
@@ -447,19 +452,15 @@ private fun QuickActions(
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 10.dp)) {
         QuickActionTile("Escanear", "Boleta o foto", DinexNavigationIcons.ScanReceipt, GreenDark, onScan, wide, Modifier.weight(1f))
         QuickActionTile("Voz", "Oye Dinex", DinexNavigationIcons.Microphone, ElectricBlue, onVoice, wide, Modifier.weight(1f))
-        QuickActionTile(
-            "Ubicación", if (locationOn) "Activa" else "Apagada", DinexNavigationIcons.MapPin,
-            if (locationOn) Green else Gray, onLocation, wide, Modifier.weight(1f),
-            toggle = locationOn,
-        )
+        QuickActionTile("Pasaje", transitFare?.city ?: t("Configurar"), DinexCategoryIcons.Transport,
+            DinexCategoryIcons.colorForCategory("Transporte"), onTransitFare, wide, Modifier.weight(1f),
+            onLongClick = onEditTransitFare)
         QuickActionTile("Más", "Automático", DinexNavigationIcons.More, Orange, onMore, wide, Modifier.weight(1f))
     }
 }
 
-/**
- * Acceso rápido del inicio. [toggle] no nulo lo convierte en interruptor: encendido se pinta
- * relleno con el color de marca y muestra un punto verde; apagado queda en gris.
- */
+/** Acceso rápido del inicio. Solo Pasaje ofrece pulsación larga para editar su tarifa. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickActionTile(
     label: String,
@@ -469,11 +470,10 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     wide: Boolean,
     modifier: Modifier = Modifier,
-    toggle: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val on = toggle == true
     Surface(
         modifier = modifier.fillMaxHeight().clip(RoundedCornerShape(RadiusMd))
             .marcoTemporada(RadiusMd, adorno = false)
@@ -497,32 +497,29 @@ private fun QuickActionTile(
                 null -> Modifier
             } else Modifier)
             .hoverable(interaction)
-            .clickable(onClickLabel = label, onClick = onClick),
+            .then(if (onLongClick == null) Modifier.clickable(onClickLabel = t(label), onClick = onClick)
+                else Modifier.combinedClickable(onClickLabel = t("Registrar pasaje"), onLongClickLabel = t("Editar pasaje"),
+                    onClick = onClick, onLongClick = onLongClick)),
         shape = RoundedCornerShape(RadiusMd),
         color = when {
-            on -> Mint
             hovered -> SurfaceHover
             else -> Card
         },
-        border = BorderStroke(1.dp, if (on || hovered) accent.copy(alpha = .45f) else Border),
+        border = BorderStroke(1.dp, if (hovered) accent.copy(alpha = .45f) else Border),
     ) {
         val badge: @Composable () -> Unit = {
             Box(
                 Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (on) accent else accent.copy(alpha = .12f)),
+                    .background(accent.copy(alpha = .12f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = if (on) Color.White else accent, modifier = Modifier.size(22.dp))
+                Icon(icon, null, tint = accent, modifier = Modifier.size(22.dp))
             }
         }
         val captionRow: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (toggle != null) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (on) Lime else Gray.copy(alpha = .55f)))
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(caption, color = if (on) GreenDark else Gray, fontSize = if (wide) 11.sp else 10.sp,
-                    fontWeight = if (toggle != null) FontWeight.SemiBold else FontWeight.Normal,
+                Text(t(caption), color = Gray, fontSize = if (wide) 11.sp else 10.sp,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -532,7 +529,7 @@ private fun QuickActionTile(
                 badge()
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(label, color = Night, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                    Text(t(label), color = Night, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     captionRow()
                 }
             }
@@ -544,7 +541,7 @@ private fun QuickActionTile(
             ) {
                 badge()
                 Spacer(Modifier.height(8.dp))
-                Text(label, color = Night, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t(label), color = Night, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 captionRow()
             }

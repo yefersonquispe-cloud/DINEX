@@ -130,6 +130,26 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     var exportDialog by remember { mutableStateOf(false) }
     var premiumLoading by remember { mutableStateOf<String?>(null) }
     var automationDialog by remember { mutableStateOf(false) }
+    var transitFareDialog by remember { mutableStateOf(false) }
+    var transitFareUndoId by remember { mutableStateOf<Int?>(null) }
+    var transitFareFeedback by remember { mutableStateOf<String?>(null) }
+    fun registerTransitFare() {
+        val config = data.transitFare
+        if (config == null) { transitFareDialog = true; return }
+        val movement = config.movement(model.nextMovementId())
+        model.saveMovement(movement, confirmed = true)
+        transitFareUndoId = movement.id
+        transitFareFeedback = t("{0} {1} registrado", t(if (config.useHalf) "Medio pasaje" else "Pasaje"), money(config.selectedFare))
+        model.showMessage(transitFareFeedback)
+    }
+    fun undoTransitFare() {
+        movements.firstOrNull { it.id == transitFareUndoId }?.let(model::deleteMovement)
+        transitFareUndoId = null
+        transitFareFeedback = null
+    }
+    LaunchedEffect(state.message) {
+        if (state.message == null) { transitFareUndoId = null; transitFareFeedback = null }
+    }
     var voiceDialog by remember { mutableStateOf(false) }
     var goalDetails by remember { mutableStateOf(false) }
     var selectedGoalId by remember { mutableStateOf<Int?>(null) }
@@ -166,10 +186,8 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
     val automation = rememberDeviceAutomation()
     val owner = LocalLifecycleOwner.current
     val permissionRevision = DinexNotificationPermission.revision
-    // Se vuelve a leer al volver de los permisos y cada vez que se usa el interruptor del inicio.
+    // Se vuelve a leer al volver de los permisos y desde el diálogo Más.
     var locationSwitch by remember { mutableIntStateOf(0) }
-    // true mientras Android pregunta por el permiso de ubicación pedido desde el botón del inicio.
-    var locationPending by remember { mutableStateOf(false) }
     val locationAvailable = remember(permissionRevision, automation, locationSwitch) { automation.locationAvailable }
     val notificationsSupported = automation.systemNotificationsSupported
     val notificationsEnabled = remember(permissionRevision, automation) { automation.systemNotificationsEnabled }
@@ -179,14 +197,7 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 model.refreshProfile()
                 DinexNotificationPermission.refresh()
-                if (locationPending) {
-                    locationPending = false
-                    locationSwitch++
-                    model.showMessage(
-                        if (automation.locationAvailable) "Ubicación activada: tus gastos guardarán dónde los hiciste."
-                        else "La ubicación sigue apagada: permite el acceso a la ubicación para activarla.",
-                    )
-                }
+                locationSwitch++
                 automation.consumePendingVoiceCommand()?.let { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) } }
             }
         }
@@ -248,6 +259,10 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                 onExpense = { manualIncome = false },
                 onIncome = { manualIncome = true },
                 onScan = { scanner() },
+                onTransitFare = ::registerTransitFare,
+                onEditTransitFare = { transitFareDialog = true },
+                transitFareUndoId = transitFareUndoId.takeIf { state.message == transitFareFeedback },
+                onUndoTransitFare = ::undoTransitFare,
                 onImport = { importDialog = true },
                 onExport = { exportDialog = true },
                 onDeleteMovement = { movementToDelete = it },
@@ -313,21 +328,9 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                             onHistory = { model.selectPage(1) }, onAdd = { quickAdd = true }, onGoalDetails = { selectedGoalId = null; goalDetails = true },
                             goals = goals, onOpenGoal = { selectedGoalId = it; goalDetails = true },
                             onScan = { scanner() }, onVoice = { voiceDialog = true },
-                            locationOn = locationAvailable,
-                            onLocation = {
-                                if (!automation.supportsLocation) model.showMessage("La ubicación solo está disponible en la app de Android.")
-                                else {
-                                    val turnOn = !locationAvailable
-                                    automation.setLocationEnabled(turnOn)
-                                    locationSwitch++
-                                    when {
-                                        !turnOn -> model.showMessage("Ubicación apagada: tus gastos no guardarán el lugar.")
-                                        automation.locationAvailable -> model.showMessage("Ubicación activada: tus gastos guardarán dónde los hiciste.")
-                                        // Android muestra su permiso (o los ajustes); el aviso sale al volver.
-                                        else -> locationPending = true
-                                    }
-                                }
-                            },
+                            transitFare = data.transitFare,
+                            onTransitFare = ::registerTransitFare,
+                            onEditTransitFare = { transitFareDialog = true },
                             onMore = { automationDialog = true },
                             notificationsSupported = notificationsSupported, notificationsEnabled = notificationsEnabled,
                             onEnableNotifications = { automation.requestSystemNotificationPermission() },
@@ -337,7 +340,17 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
                             onSeasonalAnalysis = { model.selectPage(3) })
                     }
                 }
-                state.message?.let { InlineMessage(it, onDismiss = { model.showMessage(null) }) }
+                state.message?.let { message ->
+                    val undoId = transitFareUndoId.takeIf { message == transitFareFeedback }
+                    key(undoId ?: message) {
+                        InlineMessage(message, onDismiss = {
+                            if (transitFareUndoId == undoId) { transitFareUndoId = null; transitFareFeedback = null }
+                            model.showMessage(null)
+                        }, actionLabel = if (undoId != null) "Deshacer" else null, onAction = {
+                            undoTransitFare()
+                        })
+                    }
+                }
             }
         }
 
@@ -383,10 +396,15 @@ internal fun DinexSignedInView(model: DinexViewModel, state: DinexUiState) {
         onMore = { voiceDialog = false; automationDialog = true },
     )
     if (automationDialog) AutomationDialog(
-        automation, onDismiss = { automationDialog = false; locationSwitch++ },
+        automation, transitFare = data.transitFare,
+        onEditTransitFare = { automationDialog = false; transitFareDialog = true },
+        onDismiss = { automationDialog = false; locationSwitch++ },
         onVoice = { conVuelo(model) { model.handleVoice(it, automation.currentLocationLabel()) }; automationDialog = false },
         onImport = { model.importNotifications(it, automation.currentLocationLabel()); automation.acknowledgeNotifications(it); automationDialog = false },
     )
+    if (transitFareDialog) TransitFareDialog(data.transitFare,
+        onDismiss = { transitFareDialog = false },
+        onSave = { model.setTransitFare(it); transitFareDialog = false })
     manualIncome?.let { income ->
         MovementEntryDialog(
             isIncome = income,

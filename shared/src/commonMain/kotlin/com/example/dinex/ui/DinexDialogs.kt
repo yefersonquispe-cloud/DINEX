@@ -91,6 +91,8 @@ internal fun DialogAction(code: String, title: String, subtitle: String, bg: Col
 @Composable
 internal fun AutomationDialog(
     automation: DeviceAutomation,
+    transitFare: TransitFareConfig?,
+    onEditTransitFare: () -> Unit,
     onDismiss: () -> Unit,
     onVoice: (String) -> Unit,
     onImport: (List<CapturedTransaction>) -> Unit,
@@ -296,6 +298,20 @@ internal fun AutomationDialog(
                     }
                 }
 
+                AutomationSection(
+                    icon = DinexCategoryIcons.Transport, tint = DinexCategoryIcons.colorForCategory("Transporte"),
+                    title = "Pasaje", subtitle = "Tu pasaje de combi o bus",
+                    status = if (transitFare == null) "Configurar" to false else "Listo" to true,
+                ) {
+                    Text(
+                        transitFare?.let { "${t(it.city)} · ${money(it.selectedFare)}" } ?: t("Configura tu pasaje"),
+                        color = NightSoft, fontSize = 13.sp,
+                    )
+                    OutlinedButton(onClick = onEditTransitFare, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Text(t("Cambiar ciudad o tarifa"), color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
                 error?.let {
                     Surface(shape = RoundedCornerShape(12.dp), color = Red.copy(alpha = .10f)) {
                         Text(it, color = Red, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(10.dp))
@@ -308,6 +324,76 @@ internal fun AutomationDialog(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = { automation.stopVoice(); onDismiss() }) { Text(t("Cerrar"), color = GreenDark, fontWeight = FontWeight.Bold) } },
+    )
+}
+
+@Composable
+internal fun TransitFareDialog(
+    initial: TransitFareConfig?,
+    onDismiss: () -> Unit,
+    onSave: (TransitFareConfig) -> Unit,
+) {
+    var city by remember(initial) { mutableStateOf(transitFareCities.firstOrNull { it.name == initial?.city }) }
+    var fare by remember(initial) { mutableStateOf(initial?.fare?.let(::format2).orEmpty()) }
+    var halfFare by remember(initial) { mutableStateOf(initial?.halfFare?.let(::format2).orEmpty()) }
+    var useHalf by remember(initial) { mutableStateOf(initial?.useHalf ?: false) }
+    var editing by remember(initial) { mutableStateOf(initial != null) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = Card,
+        title = { Text(t(if (editing) "Tu pasaje" else "¡Hola! ¿De qué ciudad eres?"), color = Night, fontWeight = FontWeight.Black) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!editing) {
+                    Text(t("Así ponemos tu pasaje de combi o bus."), color = Gray, fontSize = 13.sp)
+                    transitFareCities.forEach { option ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                city = option; fare = format2(option.fare); halfFare = format2(option.halfFare)
+                                useHalf = false; invalid = false; editing = true
+                            },
+                            shape = RoundedCornerShape(12.dp), color = CardRaised,
+                            border = BorderStroke(1.dp, Border),
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(t(option.name), color = Night, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(money(option.fare), color = Gray, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                } else {
+                    Text(t(city?.name.orEmpty()), color = Night, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { editing = false; invalid = false }) { Text(t("Cambiar ciudad")) }
+                    Text(t("Si tu pasaje es distinto, cámbialo aquí."), color = Gray, fontSize = 13.sp)
+                    OutlinedTextField(fare, { fare = it; invalid = false }, Modifier.fillMaxWidth(),
+                        label = { Text(t("Pasaje completo")) }, prefix = { Text("S/ ") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                        isError = invalid && (parseMoneyInput(fare) ?: 0.0) <= 0)
+                    OutlinedTextField(halfFare, { halfFare = it; invalid = false }, Modifier.fillMaxWidth(),
+                        label = { Text(t("Medio pasaje (escolar o universitario)")) }, prefix = { Text("S/ ") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                        isError = invalid && (parseMoneyInput(halfFare) ?: 0.0) <= 0)
+                    Text(t("¿Qué pasaje pagas normalmente?"), color = Night, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!useHalf, { useHalf = false }, label = { Text(t("Completo")) })
+                        FilterChip(useHalf, { useHalf = true }, label = { Text(t("Medio pasaje")) })
+                    }
+                    if (invalid) Text(t("Ingresa dos montos mayores que cero."), color = Red, fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            if (editing) Button(onClick = {
+                val full = parseMoneyInput(fare)
+                val half = parseMoneyInput(halfFare)
+                val selected = city
+                if (selected == null || full == null || full <= 0 || half == null || half <= 0) invalid = true
+                else onSave(TransitFareConfig(selected.name, full, half, useHalf))
+            }) { Text(t("Guardar")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancelar")) } },
     )
 }
 
@@ -1096,9 +1182,10 @@ internal fun ScanReviewDialog(result: ScannedPurchase, movementId: Int?, nextId:
 }
 
 @Composable
-internal fun InlineMessage(message: String, onDismiss: () -> Unit) {
+internal fun InlineMessage(message: String, onDismiss: () -> Unit, actionLabel: String? = null, onAction: () -> Unit = {}) {
     LaunchedEffect(message) {
-        kotlinx.coroutines.delay(3200)
+        // Con "Deshacer" se deja más tiempo para alcanzar a tocarlo.
+        kotlinx.coroutines.delay(if (actionLabel != null) 6000 else 3200)
         onDismiss()
     }
     Surface(
@@ -1115,7 +1202,8 @@ internal fun InlineMessage(message: String, onDismiss: () -> Unit) {
             ) { Icon(DinexNavigationIcons.Check, null, tint = Lime, modifier = Modifier.size(16.dp)) }
             Spacer(Modifier.width(10.dp))
             Text(message, color = Night, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Icon(DinexNavigationIcons.Close, null, tint = Gray, modifier = Modifier.size(16.dp))
+            if (actionLabel == null) Icon(DinexNavigationIcons.Close, null, tint = Gray, modifier = Modifier.size(16.dp))
+            else TextButton(onClick = onAction) { Text(t(actionLabel), color = GreenDark, fontWeight = FontWeight.Bold) }
         }
     }
 }

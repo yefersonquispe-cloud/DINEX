@@ -28,6 +28,7 @@ internal data class FinancialData(
     val nextGoalId: Int = 1,
     val yupay: YupaySettings = YupaySettings(),
     val birthDate: String = "",
+    val transitFare: TransitFareConfig? = null,
 )
 
 internal data class SavingsGoal(val id: Int, val name: String, val target: Double, val saved: Double = 0.0, val artwork: String = "")
@@ -221,15 +222,17 @@ private fun unpackFields(raw: String?): List<String>? {
     return result
 }
 
+// Sin pasaje se sigue escribiendo la versión 5, así las versiones anteriores de la app
+// (web publicada, compilaciones ya instaladas) pueden leer el perfil sin descartarlo.
 internal fun packProfile(data: FinancialData): String = packFields(listOf(
-    "5", encodeMovements(data.movements), encodeReminders(data.reminders),
+    if (data.transitFare == null) "5" else "6", encodeMovements(data.movements), encodeReminders(data.reminders),
     data.savings.toString(), data.streak.toString(), data.streakDay?.toString().orEmpty(),
     data.goalName, data.goalTarget.toString(), data.dailyLimit.toString(),
     data.onboardingCompleted.toString(),
     packFields(data.categoryBudgets.entries.flatMap { listOf(it.key, it.value.toString()) } + packYupay(data.yupay)), data.goalArtwork,
     packFields(data.goals.map { packFields(listOf(it.id.toString(), it.name, it.target.toString(), it.saved.toString(), it.artwork)) }),
     data.nextGoalId.toString(), data.birthDate,
-))
+) + listOfNotNull(data.transitFare?.let { packFields(listOf(it.city, it.fare.toString(), it.halfFare.toString(), it.useHalf.toString())) }))
 
 internal fun unpackProfile(raw: String?): FinancialData = unpackProfileOrNull(raw) ?: FinancialData()
 
@@ -243,7 +246,7 @@ private fun List<Movement>.withUniqueIds(): List<Movement> {
 /** null cuando el texto no es un perfil válido (por ejemplo, datos dañados en la nube). */
 internal fun unpackProfileOrNull(raw: String?): FinancialData? {
     val fields = unpackFields(raw) ?: return null
-    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4") && !(fields.size == 15 && fields[0] == "5")) return null
+    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4") && !(fields.size == 15 && fields[0] == "5") && !(fields.size >= 16 && (fields[0].toIntOrNull() ?: 0) >= 6)) return null
     return FinancialData(
         movements = decodeMovements(fields[1]).withUniqueIds(),
         reminders = decodeReminders(fields[2]),
@@ -269,6 +272,13 @@ internal fun unpackProfileOrNull(raw: String?): FinancialData? {
         nextGoalId = fields.getOrNull(13)?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         yupay = unpackYupay(fields.getOrNull(10)),
         birthDate = fields.getOrNull(14).orEmpty(),
+        transitFare = unpackFields(fields.getOrNull(15))?.takeIf { it.size == 4 }?.let { fare ->
+            val city = fare[0].takeIf { name -> transitFareCities.any { it.name == name } } ?: return@let null
+            val full = fare[1].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return@let null
+            val half = fare[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return@let null
+            val useHalf = fare[3].toBooleanStrictOrNull() ?: return@let null
+            TransitFareConfig(city, full, half, useHalf)
+        },
     ).withoutYupayMovements()
 }
 
