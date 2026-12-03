@@ -69,26 +69,30 @@ actual fun rememberReceiptScanner(
 
     fun analyze(uri: Uri) {
         scope.launch {
-            val image = runCatching { InputImage.fromFilePath(context, uri) }.getOrElse {
-                currentError("No pudimos abrir la foto tomada.")
-                return@launch
+            try {
+                val image = runCatching { InputImage.fromFilePath(context, uri) }.getOrElse {
+                    currentError("No pudimos abrir la foto tomada.")
+                    return@launch
+                }
+                val text = runCatching { recognizer.process(image).await() }.getOrNull()
+                val labels = runCatching { labeler.process(image).await() }.getOrDefault(emptyList())
+                val barcode = runCatching {
+                    barcodeScanner.process(image).await().firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
+                }.getOrNull()
+                val openFoodProduct = barcode?.let { runCatching { lookupOpenFoodFacts(it) }.getOrNull() }
+                val raw = text?.text.orEmpty()
+                val reading = raw.takeIf { it.isNotBlank() }?.let(::readReceiptText)
+                val localResult = reading?.takeIf { it.kind != ReceiptKind.PRODUCTO && it.total != null }?.toPurchase()
+                    ?: parsePurchase(text, labels, barcode, openFoodProduct)
+                val geminiResult = if (cloudGeminiAvailable(context)) {
+                    runCatching { analyzePurchaseWithGemini(context, uri, localResult, barcode, raw) }
+                        .onFailure { android.util.Log.d("DinexReceipt", "Gemini no pudo leer la foto: ${it::class.simpleName}: ${it.message}") }
+                        .getOrNull()
+                } else null
+                currentResult(geminiResult?.mergeReliableLocalData(localResult, reading) ?: localResult)
+            } finally {
+                runCatching { context.contentResolver.delete(uri, null, null) }
             }
-            val text = runCatching { recognizer.process(image).await() }.getOrNull()
-            val labels = runCatching { labeler.process(image).await() }.getOrDefault(emptyList())
-            val barcode = runCatching {
-                barcodeScanner.process(image).await().firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
-            }.getOrNull()
-            val openFoodProduct = barcode?.let { runCatching { lookupOpenFoodFacts(it) }.getOrNull() }
-            val raw = text?.text.orEmpty()
-            val reading = raw.takeIf { it.isNotBlank() }?.let(::readReceiptText)
-            val localResult = reading?.takeIf { it.kind != ReceiptKind.PRODUCTO && it.total != null }?.toPurchase()
-                ?: parsePurchase(text, labels, barcode, openFoodProduct)
-            val geminiResult = if (cloudGeminiAvailable(context)) {
-                runCatching { analyzePurchaseWithGemini(context, uri, localResult, barcode, raw) }
-                    .onFailure { android.util.Log.d("DinexReceipt", "Gemini no pudo leer la foto: ${it::class.simpleName}: ${it.message}") }
-                    .getOrNull()
-            } else null
-            currentResult(geminiResult?.mergeReliableLocalData(localResult, reading) ?: localResult)
         }
     }
 
