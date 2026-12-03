@@ -6,12 +6,13 @@ import kotlin.time.ExperimentalTime
 // ═══════════════════════════════════════════════════════════════════════════
 // FIREBASE
 // Cuentas con Firebase Authentication y copia de los datos en Cloud Firestore.
-// La clave web de Firebase es pública por diseño: la seguridad real está en
-// Authentication (contraseñas cifradas por Google) y en las reglas de Firestore
+// La clave web de Firebase viene de FIREBASE_WEB_API_KEY en local.properties
+// y se genera durante la compilación. La seguridad depende de Authentication
+// y de las reglas de Firestore
 // (cada persona solo puede leer y escribir su propio documento users/{uid}).
 // ═══════════════════════════════════════════════════════════════════════════
 internal object FirebaseConfig {
-    const val API_KEY = "AIzaSyAtstrFuF9wXTSkf-3JtCG-unHr0QUVwM4"
+    const val API_KEY = FIREBASE_WEB_API_KEY
     const val PROJECT_ID = "dinex-63ed4"
     const val GOOGLE_WEB_CLIENT_ID = "928396674848-lp2kictn2l63pmvqj338cthttbu5p9h1.apps.googleusercontent.com"
 }

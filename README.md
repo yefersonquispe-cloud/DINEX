@@ -144,16 +144,23 @@ DINEX YUPAY integra una **alcancía física con ESP32**. La app y la web consult
 
 1. Abra la raíz del proyecto en Android Studio y configure el SDK mediante el `local.properties` de su equipo.
 2. Configure la app Android en Firebase y coloque su `google-services.json` local en `androidApp/`. Este archivo no forma parte del repositorio. Si usa otro proyecto Firebase, alinee también la configuración de autenticación y nube del código.
-3. Si necesita Dinex IA, configure únicamente en su entorno los nombres de ajuste que correspondan: `DINEX_AI_PROXY_URL` para la Function; `GEMINI_API_KEY` y `GEMINI_KEY_IN_APK` para la ruta Android de prueba; `GEMINI_WEB_API_KEY` para la ruta web directa. Prefiera el proxy para evitar incluir una credencial de Gemini en los clientes. La Function obtiene `GEMINI_API_KEY` de Secret Manager.
-4. Compile o instale Android desde la raíz:
+3. Para ejecutar la app, agregue la clave web de Firebase a `local.properties` en la raíz del proyecto. Obténgala en Firebase Console → Configuración del proyecto → General → «Clave de API web» del proyecto, o solicítela al equipo. Por ejemplo, use este valor de muestra:
+
+   ```properties
+   FIREBASE_WEB_API_KEY=tu_clave_web_de_firebase
+   ```
+
+   Sin esta clave, la app abre, pero el inicio de sesión y la sincronización en la nube no funcionarán.
+4. Si necesita Dinex IA, configure únicamente en su entorno los nombres de ajuste que correspondan: `DINEX_AI_PROXY_URL` para la Function; `GEMINI_API_KEY` y `GEMINI_KEY_IN_APK` para la ruta Android de prueba; `GEMINI_WEB_API_KEY` para la ruta web directa. Prefiera el proxy para evitar incluir una credencial de Gemini en los clientes. La Function obtiene `GEMINI_API_KEY` de Secret Manager.
+5. Compile o instale Android desde la raíz:
 
    ```bash
    ./gradlew :androidApp:assembleDebug
    ./gradlew :androidApp:installDebug
    ```
 
-5. Para iOS, abra `iosApp/iosApp.xcodeproj` en Xcode, seleccione un simulador o dispositivo y ejecute el esquema `iosApp`. `iosApp/Configuration/Config.xcconfig` incluye opcionalmente `Secrets.xcconfig`; si necesita la ruta directa de Gemini en iOS, cree ese archivo local con el nombre de ajuste `GEMINI_API_KEY`. No hay plantilla de secretos en el repositorio.
-6. Para la web JavaScript, ejecute el servidor de desarrollo o genere la distribución:
+6. Para iOS, abra `iosApp/iosApp.xcodeproj` en Xcode, seleccione un simulador o dispositivo y ejecute el esquema `iosApp`. `iosApp/Configuration/Config.xcconfig` incluye opcionalmente `Secrets.xcconfig`; si necesita la ruta directa de Gemini en iOS, cree ese archivo local con el nombre de ajuste `GEMINI_API_KEY`. No hay plantilla de secretos en el repositorio.
+7. Para la web JavaScript, ejecute el servidor de desarrollo o genere la distribución:
 
    ```bash
    ./gradlew :webApp:jsBrowserDevelopmentRun
@@ -171,6 +178,7 @@ Para ejecutar las pruebas de la lógica compartida en Android:
 ## Seguridad y privacidad
 
 - Las credenciales privadas y archivos de configuración local deben permanecer fuera del control de versiones. `.gitignore` excluye `local.properties`, `google-services.json`, `keystore.properties`, archivos de firma y `Secrets.xcconfig`. No copie valores de credenciales al README ni a incidencias públicas.
+- La clave web de Firebase ya no figura en el código fuente: se lee de `local.properties` durante la compilación. Restrínjala en Google Cloud Console a la app Android y al dominio web.
 - Las reglas de [Cloud Firestore](firestore.rules) limitan el acceso a `users/{uid}` al titular autenticado y restringen los reportes de IA a su autor. La Function de Dinex IA verifica la sesión antes de consultar Gemini.
 - App Check protege la ruta Android de Firebase AI Logic. La Function verifica el token de sesión; su protección se basa en esa validación y en el límite del servidor.
 - Las funciones opcionales de cámara, micrófono, ubicación y lectura de notificaciones solicitan permisos del sistema. Consulte la [Política de privacidad](https://yefersonquispe-cloud.github.io/DINEX/privacidad/) y la [página de eliminación de cuenta](https://yefersonquispe-cloud.github.io/DINEX/eliminar-cuenta/).

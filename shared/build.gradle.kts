@@ -18,6 +18,10 @@ val webGeminiKey = providers.fileContents(rootProject.layout.projectDirectory.fi
 val dinexAiProxyUrl = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orElse("")
     .map { text -> text.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("DINEX_AI_PROXY_URL=") }?.substringAfter('=')?.trim().orEmpty() }
     .zip(providers.environmentVariable("DINEX_AI_PROXY_URL").orElse("")) { local, environment -> local.ifBlank { environment } }
+// Clave web de Firebase (FIREBASE_WEB_API_KEY en local.properties). Se genera en build/, no se guarda en el repositorio.
+val firebaseWebApiKey = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orElse("")
+    .map { text -> text.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("FIREBASE_WEB_API_KEY=") }?.substringAfter('=')?.trim().orEmpty() }
+    .zip(providers.environmentVariable("FIREBASE_WEB_API_KEY").orElse("")) { local, environment -> local.ifBlank { environment } }
 val webSecretsDir = layout.buildDirectory.dir("generated/webSecrets/kotlin")
 val generateWebSecrets = tasks.register("generateWebSecrets") {
     val key = webGeminiKey
@@ -38,14 +42,21 @@ val generateWebSecrets = tasks.register("generateWebSecrets") {
 val dinexConfigDir = layout.buildDirectory.dir("generated/dinexConfig/kotlin")
 val generateDinexConfig = tasks.register("generateDinexConfig") {
     val proxy = dinexAiProxyUrl
+    val key = firebaseWebApiKey
     val output = dinexConfigDir
     inputs.property("aiProxy", proxy)
+    inputs.property("firebaseWebKey", key)
     outputs.dir(output)
     doLast {
         val dir = output.get().asFile.resolve("com/example/dinex").apply { mkdirs() }
         val safe = proxy.get().takeIf { it.startsWith("https://") }?.filter { it.isLetterOrDigit() || it in ":/._-" }.orEmpty()
+        val firebaseKey = key.get()
+        if (firebaseKey.isBlank()) {
+            logger.warn("Dinex: falta FIREBASE_WEB_API_KEY en local.properties; el inicio de sesión y la nube no funcionarán.")
+        }
+        val safeKey = firebaseKey.filter { it.isLetterOrDigit() || it in "_-" }
         dir.resolve("DinexConfig.kt").writeText(
-            "package com.example.dinex\n\n/** Generado desde local.properties. No editar. */\ninternal const val DINEX_AI_PROXY_URL = \"$safe\"\n",
+            "package com.example.dinex\n\n/** Generado desde local.properties. No editar. */\ninternal const val DINEX_AI_PROXY_URL = \"$safe\"\ninternal const val FIREBASE_WEB_API_KEY = \"$safeKey\"\n",
         )
     }
 }
