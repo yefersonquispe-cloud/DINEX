@@ -31,6 +31,9 @@ internal data class FinancialData(
     val transitFare: TransitFareConfig? = null,
 )
 
+internal fun FinancialData.isEssentiallyEmpty(): Boolean = movements.isEmpty() && goals.isEmpty() &&
+    reminders.isEmpty() && savings == 0.0 && categoryBudgets.isEmpty() && goalTarget == 0.0
+
 internal data class SavingsGoal(val id: Int, val name: String, val target: Double, val saved: Double = 0.0, val artwork: String = "")
 
 /** Legacy accounts retain their original reserved money until their first goal action. */
@@ -102,7 +105,19 @@ internal class DinexRepository(
     fun session(): String? = store.get("session")?.takeIf { it.isNotBlank() }
     fun setSession(email: String?) = store.put("session", email.orEmpty())
     fun profile(email: String): FinancialData = unpackProfile(store.get(profileKey(email)))
+    fun profileOrNull(email: String): FinancialData? = unpackProfileOrNull(store.get(profileKey(email)))
+    fun profileReadable(email: String): Boolean = store.get(profileKey(email))?.let { unpackProfileOrNull(it) != null } ?: true
+    fun lastProfileBackup(email: String): String? = store.get(backupKey(email))
     fun saveProfile(email: String, data: FinancialData, updatedAt: Long = epochMillis()) {
+        val previous = store.get(profileKey(email))
+        val oldData = unpackProfileOrNull(previous)
+        // Guarda el texto anterior si no se puede leer o si desaparecen muchos movimientos.
+        if (previous != null && (oldData == null || oldData.movements.isNotEmpty() &&
+                    (data.movements.isEmpty() || oldData.movements.size - data.movements.size > 3))) {
+            val backup = unpackProfileOrNull(store.get(backupKey(email)))
+            if (backup == null || (oldData != null && oldData.movements.size >= backup.movements.size))
+                store.put(backupKey(email), previous)
+        }
         store.put(profileKey(email), packProfile(data))
         store.put("profile_at:" + email.trim().lowercase(), updatedAt.toString())
     }
@@ -135,7 +150,7 @@ internal class DinexRepository(
     /** Borra todo lo que este equipo guarda de una cuenta. */
     fun forgetAccount(email: String) {
         val key = email.trim().lowercase()
-        listOf(profileKey(email), "profile_at:$key", "avatar:$key", "terms:$key", "ai_usage:$key").forEach { store.put(it, null) }
+        listOf(profileKey(email), backupKey(email), "profile_at:$key", "avatar:$key", "terms:$key", "ai_usage:$key").forEach { store.put(it, null) }
         saveAccounts(accounts().filterNot { it.email == key })
     }
     /** Sesión de Firebase (uid, correo y token de renovación). Nunca se guarda la contraseña. */
@@ -173,6 +188,7 @@ internal class DinexRepository(
     fun closeChallenge(email: String, theme: String, day: Int = currentDayIndex()) = store.put("challenge_closed:${email.trim().lowercase()}:$theme", day.toString())
 
     private fun profileKey(email: String) = "profile:" + email.trim().lowercase()
+    private fun backupKey(email: String) = "profile_backup:" + email.trim().lowercase()
 }
 
 private fun packFields(fields: List<String>): String = fields.joinToString("") { "${it.length}:$it" }
@@ -246,8 +262,27 @@ private fun List<Movement>.withUniqueIds(): List<Movement> {
 /** null cuando el texto no es un perfil válido (por ejemplo, datos dañados en la nube). */
 internal fun unpackProfileOrNull(raw: String?): FinancialData? {
     val fields = unpackFields(raw) ?: return null
-    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4") && !(fields.size == 15 && fields[0] == "5") && !(fields.size >= 16 && (fields[0].toIntOrNull() ?: 0) >= 6)) return null
-    return FinancialData(
+    if (!(fields.size == 10 && fields[0] == "2") && !(fields.size == 12 && fields[0] == "3") && !(fields.size == 14 && fields[0] == "4") && !(fields.size == 15 && fields[0] == "5") && !(fields.size == 16 && fields[0] == "6")) return null
+    // Una fila dañada no debe desaparecer al comparar con la nube.
+    fun rowCount(value: String) = if (value.isEmpty()) 0 else value.lines().size
+    if (decodeMovements(fields[1]).size != rowCount(fields[1]) || decodeReminders(fields[2]).size != rowCount(fields[2])) return null
+    val budgets = if (fields.size > 10) unpackFields(fields[10]) ?: return null else emptyList()
+    val yupayRow = budgets.lastOrNull()?.takeIf { it.startsWith("yupay:") }
+    val budgetRows = if (budgets.lastOrNull()?.startsWith("yupay:") == true) budgets.dropLast(1) else budgets
+    if (budgetRows.size % 2 != 0 || budgetRows.chunked(2).any { it[1].toDoubleOrNull()?.let { amount -> amount.isFinite() && amount >= 0 } != true }) return null
+    if (yupayRow != null) {
+        if (!(yupayRow.startsWith("yupay:v1:") || yupayRow.startsWith("yupay:v2:"))) return null
+        val values = unpackFields(yupayRow.drop(9)) ?: return null
+        if (values.size != 3 && values.size != 5 && values.size != 6) return null
+        if (values[0].toBooleanStrictOrNull() == null) return null
+        val saved = values.getOrNull(5)?.let { unpackFields(it) ?: return null }.orEmpty()
+        if (saved.size % 2 != 0 || saved.chunked(2).any { pair ->
+                pair[0].toIntOrNull()?.let { it > 0 } != true || pair[1].toLongOrNull()?.let { it > 0 } != true
+            }) return null
+    }
+    val goalRows = if (fields.size > 12) unpackFields(fields[12]) ?: return null else emptyList()
+    if (fields.size > 15 && unpackFields(fields[15])?.size != 4) return null
+    val decoded = FinancialData(
         movements = decodeMovements(fields[1]).withUniqueIds(),
         reminders = decodeReminders(fields[2]),
         savings = fields[3].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: 0.0,
@@ -280,6 +315,9 @@ internal fun unpackProfileOrNull(raw: String?): FinancialData? {
             TransitFareConfig(city, full, half, useHalf)
         },
     ).withoutYupayMovements()
+    if (decoded.goals.size != goalRows.size || decoded.categoryBudgets.size != budgetRows.size / 2) return null
+    if (fields.size > 15 && decoded.transitFare == null) return null
+    return decoded
 }
 
 /** Copia para la nube: sin ilustraciones de metas (pesan mucho y Firestore admite hasta 1 MB por documento). */

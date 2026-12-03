@@ -198,7 +198,44 @@ class DinexViewModelTest {
     @Test fun corruptedProfileFallsBackSafely() {
         val store = MemoryDinexStore()
         store.put("profile:qa@dinex.test", "999999:incomplete")
-        assertEquals(FinancialData(), repository(store).profile("qa@dinex.test"))
+        val repo = repository(store)
+        assertEquals(FinancialData(), repo.profile("qa@dinex.test"))
+        assertFalse(repo.profileReadable("qa@dinex.test"))
+        assertNull(repo.profileOrNull("qa@dinex.test"))
+    }
+
+    @Test fun largeMovementReductionKeepsThePreviousRawProfile() {
+        val repo = repository()
+        val email = "qa@dinex.test"
+        val full = FinancialData(movements = (1..5).map(::expense))
+        repo.saveProfile(email, full)
+        repo.saveProfile(email, full.copy(movements = full.movements.take(1)))
+        assertEquals(full, unpackProfileOrNull(repo.lastProfileBackup(email)))
+        repo.saveProfile(email, FinancialData())
+        assertEquals(5, unpackProfileOrNull(repo.lastProfileBackup(email))?.movements?.size)
+    }
+
+    @Test fun unreadableBackupCanBeReplaced() {
+        val store = MemoryDinexStore()
+        val repo = repository(store)
+        val email = "qa@dinex.test"
+        val full = FinancialData(movements = (1..5).map(::expense))
+        repo.saveProfile(email, full)
+        store.put("profile_backup:$email", "roto")
+        repo.saveProfile(email, FinancialData())
+        assertEquals(full, unpackProfileOrNull(repo.lastProfileBackup(email)))
+    }
+
+    @Test fun readableBackupSurvivesUnreadablePreviousProfile() {
+        val store = MemoryDinexStore()
+        val repo = repository(store)
+        val email = "qa@dinex.test"
+        val full = FinancialData(movements = (1..5).map(::expense))
+        repo.saveProfile(email, full)
+        repo.saveProfile(email, FinancialData())
+        store.put("profile:$email", "roto")
+        repo.saveProfile(email, FinancialData())
+        assertEquals(full, unpackProfileOrNull(repo.lastProfileBackup(email)))
     }
 
     @Test fun savingReservesAvailableMoneyWithoutInflatingExpenses() {

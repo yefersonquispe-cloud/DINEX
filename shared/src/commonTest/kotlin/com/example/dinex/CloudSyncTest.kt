@@ -3,6 +3,7 @@ package com.example.dinex
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,6 +40,21 @@ class CloudSyncTest {
     @Test fun brokenCloudDataIsIgnored() {
         assertNull(unpackProfileOrNull("basura"))
         assertNull(unpackProfileOrNull(null))
+        assertNull(unpackProfileOrNull(packProfile(data).replaceFirst("1:5", "1:7")))
+    }
+
+    @Test fun profileWithBrokenInnerRowsIsUnreadable() {
+        val complete = data.copy(
+            reminders = listOf(PaymentReminder(1, "Renta", "Mañana", 50.0)),
+            categoryBudgets = mapOf("Comida" to 50.0),
+        )
+        val raw = packProfile(complete)
+        assertNull(unpackProfileOrNull(raw.replaceFirst("m4|1|", "m4|x|")))
+        assertNull(unpackProfileOrNull(raw.replaceFirst("1|Renta", "x|Renta")))
+        assertNull(unpackProfileOrNull(raw.replaceFirst("4:50.0", "4:oops")))
+        assertNull(unpackProfileOrNull(raw.replaceFirst("1:1", "1:x")))
+        val yupay = packProfile(FinancialData(yupay = YupaySettings(saved = mapOf(1 to 120L))))
+        assertNull(unpackProfileOrNull(yupay.replaceFirst("3:120", "3:bad")))
     }
 
     @Test fun jsonTextSurvivesRoundTrip() {
@@ -133,7 +149,7 @@ class CloudSyncTest {
         val model = DinexViewModel(DinexRepository(store, migrateLegacy = false), cloud)
     }
 
-    private fun googleTest(block: suspend () -> Unit) = kotlinx.coroutines.test.runTest {
+    private fun googleTest(block: suspend kotlinx.coroutines.test.TestScope.() -> Unit) = kotlinx.coroutines.test.runTest {
         kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
         try { block() } finally { kotlinx.coroutines.Dispatchers.resetMain() }
     }
@@ -176,8 +192,9 @@ class CloudSyncTest {
     }
 
     /** Firebase de mentira que permite simular cortes de internet y respuestas de error. */
-    private class CloudFixture(googleName: String = "Ana", private val profileExists: Boolean = true) {
-        var offline = false
+    private class CloudFixture(googleName: String = "Ana", private val profileExists: Boolean = true,
+                               resumeProfile: FinancialData? = null) {
+        var offline = resumeProfile != null
         var resetError = false
         var deleteError: String? = null
         /** La cuenta se eliminó desde otro equipo: el documento ya no existe y la sesión no se renueva. */
@@ -188,6 +205,7 @@ class CloudSyncTest {
         var reportNames = listOf("projects/dinex-63ed4/databases/(default)/documents/aiReports/r1")
         var remoteAt = 5L
         var remote = FinancialData(onboardingCompleted = true)
+        var remoteText: String? = null
         val requests = mutableListOf<Pair<String, String>>()
         val store = MemoryStore()
         private val account = """"localId":"uid-1","email":"ana@gmail.com","idToken":"t","refreshToken":"r","expiresIn":"3600""""
@@ -207,11 +225,19 @@ class CloudSyncTest {
                 deletedElsewhere && (method == "GET" || "currentDocument.exists" in url) ->
                     CloudResponse(404, """{"error":{"code":404,"message":"No document to update","status":"NOT_FOUND"}}""")
                 method == "GET" && !profileExists -> CloudResponse(404, "{}")
-                method == "GET" -> CloudResponse(200, """{"fields":{"name":{"stringValue":"Ana"},"email":{"stringValue":"ana@gmail.com"},"profile":{"stringValue":${jsonString(cloudProfileText(remote))}},"updatedAt":{"integerValue":"$remoteAt"}}}""")
+                method == "GET" -> CloudResponse(200, """{"fields":{"name":{"stringValue":"Ana"},"email":{"stringValue":"ana@gmail.com"},"profile":{"stringValue":${jsonString(remoteText ?: cloudProfileText(remote))}},"updatedAt":{"integerValue":"$remoteAt"}}}""")
                 else -> CloudResponse(200, "{}")
             }
         })
         val repository = DinexRepository(store, migrateLegacy = false)
+        init {
+            if (resumeProfile != null) {
+                repository.saveAccounts(listOf(UserAccount("Ana", "ana@gmail.com", "cloud:uid-1")))
+                repository.saveProfile("ana@gmail.com", resumeProfile, epochMillis() + 60_000)
+                repository.setSession("ana@gmail.com")
+                repository.setCloudSession(CloudSession("uid-1", "ana@gmail.com", "", "r", 0))
+            }
+        }
         val model = DinexViewModel(repository, cloud)
     }
 
@@ -252,6 +278,98 @@ class CloudSyncTest {
         fixture.remoteAt = epochMillis() + 60_000
         fixture.model.refreshProfile()
         assertEquals("Desde la web", fixture.model.state.value.data.movements.single().title)
+    }
+
+    @Test fun unreadableCloudProfileKeepsLocalDataAndBlocksUploads() = googleTest {
+        val fixture = CloudFixture()
+        val email = "ana@gmail.com"
+        val local = data.copy(goalArtwork = "")
+        fixture.repository.saveAccounts(listOf(UserAccount("Ana", email, "cloud:uid-1")))
+        fixture.repository.saveProfile(email, local)
+        fixture.remoteText = "datos de una versión nueva"
+        fixture.model.signIn(email, "Clave123!")
+        assertEquals(local, fixture.repository.profile(email))
+        assertEquals("No pudimos leer tus datos de la nube. Actualiza Dinex para no perderlos.", fixture.model.state.value.message)
+        fixture.model.setDailyLimit(60f)
+        advanceUntilIdle()
+        assertTrue(fixture.requests.none { it.first == "PATCH" })
+    }
+
+    @Test fun emptyLocalProfileAdoptsFullCloudProfileEvenWhenLocalIsNewer() = googleTest {
+        val fixture = CloudFixture()
+        val email = "ana@gmail.com"
+        fixture.remote = data.copy(goalArtwork = "")
+        fixture.repository.saveAccounts(listOf(UserAccount("Ana", email, "cloud:uid-1")))
+        fixture.repository.saveProfile(email, FinancialData(), epochMillis() + 60_000)
+        fixture.model.signIn(email, "Clave123!")
+        assertEquals(data.movements, fixture.repository.profile(email).movements)
+        assertTrue(fixture.requests.none { it.first == "PATCH" })
+    }
+
+    @Test fun firstSyncMergesMissingCloudMovementsBeforeUpload() = googleTest {
+        val localOnly = data.movements.single().copy(id = 2, title = "Solo local")
+        val fixture = CloudFixture(resumeProfile = FinancialData(movements = listOf(localOnly)))
+        fixture.remote = data.copy(movements = listOf(data.movements.single().copy(id = 1, title = "Solo nube")))
+        fixture.offline = false
+        fixture.model.setDailyLimit(60f)
+        advanceUntilIdle()
+        val movements = fixture.repository.profile("ana@gmail.com").movements
+        assertEquals(listOf("Solo nube", "Solo local"), movements.map { it.title })
+        assertEquals(2, movements.map { it.id }.distinct().size)
+        assertTrue(movements.last().id > 2)
+        val get = fixture.requests.indexOfFirst { it.first == "GET" }
+        val patch = fixture.requests.indexOfFirst { it.first == "PATCH" }
+        assertTrue(get in 0 until patch)
+        assertTrue("Solo nube" in fixture.requests[patch].second && "Solo local" in fixture.requests[patch].second)
+    }
+
+    @Test fun logoutChecksCloudBeforeUploadingPendingChange() = googleTest {
+        val localOnly = data.movements.single().copy(id = 2, title = "Solo local")
+        val fixture = CloudFixture(resumeProfile = FinancialData(movements = listOf(localOnly)))
+        fixture.remote = data.copy(movements = listOf(data.movements.single().copy(title = "Solo nube")))
+        fixture.offline = false
+        fixture.model.setDailyLimit(60f)
+        fixture.model.logout()
+        advanceUntilIdle()
+        assertEquals(listOf("Solo nube", "Solo local"), fixture.repository.profile("ana@gmail.com").movements.map { it.title })
+        val get = fixture.requests.indexOfFirst { it.first == "GET" }
+        val patch = fixture.requests.indexOfFirst { it.first == "PATCH" }
+        assertTrue(get in 0 until patch)
+    }
+
+    @Test fun deliberateDeleteAfterCloudCheckIsUploaded() = googleTest {
+        // Ya se comparó con la nube al entrar: borrar el último movimiento es decisión del usuario.
+        val fixture = CloudFixture()
+        fixture.remote = data.copy(goalArtwork = "")
+        fixture.model.signIn("ana@gmail.com", "Clave123!")
+        fixture.model.deleteMovement(data.movements.single())
+        advanceUntilIdle()
+        assertTrue(fixture.repository.profile("ana@gmail.com").movements.isEmpty())
+        assertTrue(fixture.requests.any { it.first == "PATCH" })
+    }
+
+    @Test fun unreadableLocalProfileIsPreservedWhenCloudHasNoProfile() = googleTest {
+        val fixture = CloudFixture(profileExists = false)
+        val email = "ana@gmail.com"
+        val raw = "999999:incomplete"
+        fixture.repository.saveAccounts(listOf(UserAccount("Ana", email, "cloud:uid-1")))
+        fixture.store.put("profile:$email", raw)
+        fixture.model.signIn(email, "Clave123!")
+        assertEquals(raw, fixture.store.get("profile:$email"))
+        assertTrue(fixture.requests.none { it.first == "PATCH" })
+    }
+
+    @Test fun validCloudProfileReplacesUnreadableLocalAfterBackingItUp() = googleTest {
+        val fixture = CloudFixture()
+        val email = "ana@gmail.com"
+        val raw = "999999:incomplete"
+        fixture.remote = data.copy(goalArtwork = "")
+        fixture.repository.saveAccounts(listOf(UserAccount("Ana", email, "cloud:uid-1")))
+        fixture.store.put("profile:$email", raw)
+        fixture.model.signIn(email, "Clave123!")
+        assertEquals(raw, fixture.repository.lastProfileBackup(email))
+        assertEquals(data.movements, fixture.repository.profile(email).movements)
+        assertTrue(fixture.requests.none { it.first == "PATCH" })
     }
 
     private fun CloudFixture.indexOf(method: String, part: String) = requests.indexOfFirst { it.first == method && part in it.second }

@@ -111,6 +111,11 @@ android {
         }
     }
     buildTypes {
+        // Misma firma que la versión publicada: así un APK se instala encima del otro sin
+        // desinstalar (desinstalar borra los datos guardados en el teléfono).
+        debug {
+            if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
+        }
         release {
             if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
             // R8 quita el código sin uso y achica la app para que cargue más rápido.

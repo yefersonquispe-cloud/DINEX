@@ -55,6 +55,7 @@ internal const val DAILY_AI_QUERIES = 3
 
 /** Largo máximo del nombre que aceptan las reglas de Firestore. */
 private const val MAX_CLOUD_NAME = 80
+private const val UNREADABLE_CLOUD_MESSAGE = "No pudimos leer tus datos de la nube. Actualiza Dinex para no perderlos."
 
 /** Owns session and financial actions; composables only render state and send events. */
 internal class DinexViewModel(
@@ -91,6 +92,9 @@ internal class DinexViewModel(
     private var pendingGoogle: GoogleSignIn? = null
     private var syncJob: Job? = null
     private var resumeJob: Job? = null
+    private var uploadsBlocked = false
+    /** true cuando ya se comparó con la nube en esta sesión: desde ahí, un perfil vacío es decisión del usuario. */
+    private var cloudChecked = false
 
     init {
         // El servidor seguro de Dinex IA necesita el token de la sesión activa (nunca la contraseña).
@@ -355,7 +359,6 @@ internal class DinexViewModel(
     private suspend fun finishNewGoogleAccount(cloud: DinexCloud, google: GoogleSignIn) {
         repository.setTermsConsent(google.session.email, TermsConsent(DinexLegal.VERSION, epochMillis()))
         completeCloudLogin(google.session, google.name, trustLocal = false)
-        runCatching { cloud.upload(google.session, localCloudProfile(google.session.email, value.activeAccount?.name.orEmpty(), epochMillis())) }
     }
 
     /**
@@ -431,7 +434,11 @@ internal class DinexViewModel(
                     cloudSession = session
                     repository.setCloudSession(session)
                     // La cuenta sigue activa: se repone su copia en la nube con lo que hay en este equipo.
-                    if (cloudDataTouched) runCatching { cloud.upload(session, localCloudProfile(email, value.activeAccount?.name.orEmpty(), epochMillis())) }
+                    if (cloudDataTouched && !uploadsBlocked && repository.profileReadable(email)) runCatching {
+                        if (!cloudChecked && repository.profile(email).isEssentiallyEmpty())
+                            reconcile(cloud, session, email, value.activeAccount?.name.orEmpty(), cloud.download(session))
+                        else cloud.upload(session, localCloudProfile(email, value.activeAccount?.name.orEmpty(), epochMillis()))
+                    }
                 }
             }
             onDone(error)
@@ -524,12 +531,15 @@ internal class DinexViewModel(
      */
     private suspend fun completeCloudLogin(session: CloudSession, name: String, trustLocal: Boolean) {
         val cloud = cloud ?: return
+        uploadsBlocked = false
+        cloudChecked = false
         val email = session.email.trim().lowercase()
         val account = session.copy(email = email)
         val linked = value.accounts.any { it.email == email && it.passwordDigest == "cloud:${session.uid}" }
         val remote = cloud.download(session)
         val displayName = remote?.name?.takeIf { it.isNotBlank() } ?: name.ifBlank { email.substringBefore('@') }
-        if (!linked && !trustLocal && unpackProfileOrNull(remote?.profile) == null) repository.saveProfile(email, FinancialData())
+        if (!linked && !trustLocal && remote?.profile.isNullOrBlank() && repository.profileReadable(email))
+            repository.saveProfile(email, FinancialData())
         reconcile(cloud, session, email, displayName, remote, preferRemote = !linked && !trustLocal)
         val accounts = value.accounts.filterNot { it.email == email } + UserAccount(displayName, email, "cloud:${session.uid}")
         repository.saveAccounts(accounts)
@@ -537,23 +547,57 @@ internal class DinexViewModel(
         repository.setCloudSession(account)
         repository.setSession(email)
         mutableState.value = sessionState(accounts, email, authBusy = true)
+        if (uploadsBlocked && !remote?.profile.isNullOrBlank()) showMessage(UNREADABLE_CLOUD_MESSAGE)
         if (value.data.streakDay == currentDayIndex()) DinexAlerts.cancelSaveReminder()
     }
 
     private suspend fun reconcile(cloud: DinexCloud, session: CloudSession, email: String, name: String, remote: CloudProfile?, preferRemote: Boolean = false) {
-        val localAt = repository.profileUpdatedAt(email)
         val remoteData = unpackProfileOrNull(remote?.profile)
-        if (remote != null && remoteData != null && (preferRemote || remote.updatedAt >= localAt)) {
-            val merged = mergeCloudProfile(remoteData, repository.profile(email))
+        if (remote != null && !remote.profile.isNullOrBlank() && remoteData == null) {
+            uploadsBlocked = true
+            showMessage(UNREADABLE_CLOUD_MESSAGE)
+            return
+        }
+        val localData = repository.profileOrNull(email)
+        if (!repository.profileReadable(email) && remoteData == null) {
+            uploadsBlocked = true
+            return
+        }
+        val localAt = repository.profileUpdatedAt(email)
+        val missingCloudIds = if (!cloudChecked && remoteData != null && localData != null) {
+            val localIds = localData.movements.mapTo(mutableSetOf()) { it.id }
+            remoteData.movements.any { it.id !in localIds }
+        } else false
+        if (missingCloudIds && remote != null && remoteData != null) {
+            val cloudIds = remoteData.movements.mapTo(mutableSetOf()) { it.id }
+            var nextId = maxOf(nextMovementId(), (remoteData.movements.maxOfOrNull { it.id } ?: 0) + 1,
+                (localData?.movements?.maxOfOrNull { it.id } ?: 0) + 1)
+            val localOnly = localData?.movements.orEmpty().filter { it.id !in cloudIds }.map { it.copy(id = nextId++) }
+            val merged = mergeCloudProfile(remoteData, localData ?: FinancialData())
+                .copy(movements = remoteData.movements + localOnly)
+            remote.terms?.let { repository.setTermsConsent(email, it) }
+            // Si este equipo no tenía nada propio, basta con traer la nube; no hace falta subir.
+            if (localOnly.isEmpty()) repository.saveProfile(email, merged, remote.updatedAt) else repository.saveProfile(email, merged)
+            if (value.email == email) mutableState.value = value.copy(data = merged)
+            if (localOnly.isNotEmpty()) cloud.upload(session, localCloudProfile(email, name, repository.profileUpdatedAt(email)), mustExist = true)
+            cloudChecked = true
+            return
+        }
+        if (remote != null && remoteData != null && (preferRemote || localData == null ||
+                    localData.isEssentiallyEmpty() && !remoteData.isEssentiallyEmpty() || remote.updatedAt >= localAt)) {
+            val merged = mergeCloudProfile(remoteData, localData ?: FinancialData())
             remote.terms?.let { repository.setTermsConsent(email, it) }
             repository.saveProfile(email, merged, remote.updatedAt)
             if (value.email == email) mutableState.value = value.copy(data = merged)
+            cloudChecked = true
         } else {
+            if (uploadsBlocked || !repository.profileReadable(email)) return
             val stamp = if (localAt > 1) localAt else epochMillis()
             // Sin documento en la nube: antes de crearlo se confirma que la cuenta sigue existiendo
             // (si se eliminó desde otro equipo, Firebase responde USER_NOT_FOUND).
             if (remote == null) confirmAccountExists(cloud, session)
             cloud.upload(session, localCloudProfile(email, name, stamp), mustExist = remote != null)
+            cloudChecked = true
         }
     }
 
@@ -585,13 +629,18 @@ internal class DinexViewModel(
     }
 
     private fun scheduleSync() {
-        if (cloud == null || cloudSession == null) return
+        if (cloud == null || cloudSession == null || uploadsBlocked) return
         syncJob?.cancel()
         syncJob = viewModelScope.launch {
             delay(1_500)
             val email = value.email ?: return@launch
             try {
+                if (uploadsBlocked || !repository.profileReadable(email)) return@launch
                 val session = validSession() ?: return@launch
+                if (!cloudChecked) {
+                    reconcile(cloud, session, email, value.activeAccount?.name.orEmpty(), cloud.download(session))
+                    return@launch
+                }
                 val profile = localCloudProfile(email, value.activeAccount?.name.orEmpty(), repository.profileUpdatedAt(email))
                 try {
                     cloud.upload(session, profile, mustExist = true)
@@ -618,12 +667,19 @@ internal class DinexViewModel(
         pendingGoogle = null
         val session = cloudSession
         val email = value.email
-        if (pending && cloud != null && session != null && email != null) {
+        if (pending && cloud != null && session != null && email != null && !uploadsBlocked && repository.profileReadable(email)) {
             // Termina de subir el último cambio antes de cerrar la sesión.
-            val profile = localCloudProfile(email, value.activeAccount?.name.orEmpty(), repository.profileUpdatedAt(email))
-            viewModelScope.launch { runCatching { cloud.upload(if (session.fresh()) session else cloud.refresh(session), profile, mustExist = true) } }
+            val name = value.activeAccount?.name.orEmpty()
+            val checked = cloudChecked
+            viewModelScope.launch { runCatching {
+                val fresh = if (session.fresh()) session else cloud.refresh(session)
+                if (!checked)
+                    reconcile(cloud, fresh, email, name, cloud.download(fresh))
+                else cloud.upload(fresh, localCloudProfile(email, name, repository.profileUpdatedAt(email)), mustExist = true)
+            } }
         }
         cloudSession = null
+        cloudChecked = false
         repository.setCloudSession(null)
         repository.setSession(null)
         mutableState.value = sessionState(value.accounts, email = null)
@@ -832,6 +888,10 @@ internal class DinexViewModel(
 
     private fun persist(data: FinancialData) {
         val email = value.email ?: return
+        if (!repository.profileReadable(email)) {
+            showMessage("No pudimos leer tus datos guardados. Actualiza Dinex para no perderlos.")
+            return
+        }
         val stored = repository.profile(email)
         val current = value.data
         val updated = if (stored.movements != current.movements) data.copy(
