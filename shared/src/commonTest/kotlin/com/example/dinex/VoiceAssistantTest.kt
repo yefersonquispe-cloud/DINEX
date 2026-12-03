@@ -46,6 +46,54 @@ class VoiceAssistantTest {
     }
 
     @Test
+    fun configuredFareHandlesPasajeWithoutSpokenAmount() {
+        val config = TransitFareConfig("Arequipa", 1.30, 0.50, useHalf = true)
+        val profile = FinancialData(transitFare = config)
+        val selected = assertIs<VoiceOutcome.Save>(VoiceConversation().interpret("registra pasaje", profile, today)).draft.movement
+        assertEquals(config.selectedFare, selected.amount)
+        assertEquals("Medio pasaje · Arequipa", selected.title)
+        assertEquals("Transporte", selected.category)
+        assertEquals("Efectivo", selected.method)
+        assertEquals(18, selected.day)
+
+        val paid = assertIs<VoiceOutcome.Save>(VoiceConversation().interpret("pagué mi pasaje", profile, today)).draft.movement
+        assertEquals(config.selectedFare, paid.amount)
+        val mine = assertIs<VoiceOutcome.Save>(VoiceConversation().interpret("registra mi pasaje", profile, today)).draft.movement
+        assertEquals(config.selectedFare, mine.amount)
+        val one = assertIs<VoiceOutcome.Save>(VoiceConversation().interpret("un pasaje", profile, today)).draft.movement
+        assertEquals(config.selectedFare, one.amount)
+        val full = assertIs<VoiceOutcome.Save>(VoiceConversation().interpret("pasaje completo", profile, today)).draft.movement
+        assertEquals(1.30, full.amount)
+        assertEquals("Pasaje · Arequipa", full.title)
+    }
+
+    @Test
+    fun medioPasajeOverridesSelectedFullFare() {
+        val config = TransitFareConfig("Arequipa", 1.30, 0.50, useHalf = false)
+        val movement = assertIs<VoiceOutcome.Save>(
+            VoiceConversation().interpret("medio pasaje", FinancialData(transitFare = config), today),
+        ).draft.movement
+        assertEquals(0.50, movement.amount)
+        assertEquals("Medio pasaje · Arequipa", movement.title)
+    }
+
+    @Test
+    fun spokenPasajeAmountWinsAndMissingConfigKeepsOldBehavior() {
+        val config = TransitFareConfig("Arequipa", 1.30, 0.50, useHalf = false)
+        val spoken = assertIs<VoiceOutcome.Save>(
+            VoiceConversation().interpret("pasaje 2 soles", FinancialData(transitFare = config), today),
+        ).draft.movement
+        assertEquals(2.00, spoken.amount)
+        assertEquals("Transporte", spoken.category)
+        val words = assertIs<VoiceOutcome.Save>(
+            VoiceConversation().interpret("pasaje de dos soles", FinancialData(transitFare = config), today),
+        ).draft.movement
+        assertEquals(2.00, words.amount)
+        assertIs<VoiceOutcome.AskAi>(VoiceConversation().interpret("registra pasaje", FinancialData(), today))
+        assertNull(parseVoiceDraft("registra pasaje", 1, today))
+    }
+
+    @Test
     fun asksBeforeSavingRiskyAmounts() {
         val conversation = VoiceConversation()
         val outcome = conversation.interpret("Oye DINEX, registra un ingreso de 1500 soles", data, today)

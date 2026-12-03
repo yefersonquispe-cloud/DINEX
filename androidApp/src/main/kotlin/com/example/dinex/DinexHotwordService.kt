@@ -244,16 +244,10 @@ class DinexHotwordService : Service(), DinexVoiceOverlayActions {
         stopRecognizer()
         val active = generation
         recognizer = createRecognizer(object : SimpleRecognitionListener() {
-            override fun onPartialResults(partialResults: Bundle?) {
-                if (active != generation || destroyed) return
-                // En resultados parciales solo cuenta la frase exacta, para evitar activaciones accidentales.
-                if (results(partialResults).any { wakeCommand(it, strict = true) != null }) onWakeWord(null)
-            }
-
             override fun onResults(results: Bundle?) {
                 if (active != generation || destroyed) return
                 val phrases = results(results)
-                val command = phrases.firstNotNullOfOrNull { wakeCommand(it, strict = false) }
+                val command = phrases.firstNotNullOfOrNull { wakeCommand(it) }
                 when {
                     command == null -> scheduleWake(700)
                     // "Oye Dinex, ¿cuánto gasté hoy?" en una sola frase: se atiende directo.
@@ -321,7 +315,7 @@ class DinexHotwordService : Service(), DinexVoiceOverlayActions {
                 val text = results(results).firstOrNull().orEmpty()
                 stopRecognizer()
                 if (text.isBlank()) showError("No entendí la frase. Inténtalo otra vez, un poco más cerca.")
-                else process(wakeCommand(text, strict = false)?.ifBlank { null } ?: text)
+                else process(wakeCommand(text)?.ifBlank { null } ?: text)
             }
 
             override fun onError(error: Int) {
@@ -544,15 +538,15 @@ class DinexHotwordService : Service(), DinexVoiceOverlayActions {
 
     /**
      * Si la frase empieza con "Oye Dinex", devuelve lo que viene después (vacío si no dijo
-     * nada más). null si no es la frase de activación. [strict] exige la frase exacta.
+     * nada más). null si no es la frase de activación.
      */
-    private fun wakeCommand(value: String, strict: Boolean): String? {
+    private fun wakeCommand(value: String): String? {
         val normalized = Normalizer.normalize(value.lowercase(Locale.forLanguageTag("es-PE")), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             // Se conservan el punto o la coma entre cifras y "s/": si no, "21.50" quedaba como "21 50" y se guardaba 50.
             .replace(Regex("(?<!\\d)[.,]|[.,](?!\\d)|[^a-z0-9ñ.,/ ]"), " ")
             .replace(Regex("\\s+"), " ").trim()
-        val phrases = if (strict) listOf("oye dinex", "hey dinex") else listOf("oye dinex", "hey dinex", "oye dines", "oye inex", "hola dinex", "oye dinez", "ey dinex")
+        val phrases = listOf("oye dinex", "hey dinex", "oye dines", "oye inex", "hola dinex", "oye dinez", "ey dinex")
         val match = phrases.firstOrNull { normalized.startsWith(it) || normalized.contains(" $it") } ?: return null
         val index = normalized.indexOf(match)
         return normalized.substring(index + match.length).trim()

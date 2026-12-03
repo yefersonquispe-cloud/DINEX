@@ -84,6 +84,8 @@ internal class VoiceConversation(private val clock: () -> Long = ::epochMillis) 
         )
 
         parseVoiceReminder(text, (data.reminders.maxOfOrNull { it.id } ?: 0) + 1)?.let { return VoiceOutcome.SaveReminder(it) }
+        val nextId = (data.movements.maxOfOrNull { it.id } ?: 0) + 1
+        configuredFareDraft(normalized, data.transitFare, nextId, today)?.let { return VoiceOutcome.Save(it) }
 
         val query = parseVoiceQuery(normalized, followUpOf = lastQuery.takeIf { clock() - lastQueryAt < 120_000 })
         if (query != null) {
@@ -93,7 +95,7 @@ internal class VoiceConversation(private val clock: () -> Long = ::epochMillis) 
             return answer
         }
 
-        val draft = parseVoiceDraft(text, (data.movements.maxOfOrNull { it.id } ?: 0) + 1, today)
+        val draft = parseVoiceDraft(text, nextId, today)
         if (draft != null) {
             if (!draft.needsConfirmation) return VoiceOutcome.Save(draft)
             pending = draft
@@ -359,6 +361,21 @@ internal fun voiceCategory(normalized: String): String? {
 
 private val QueryWords = arrayOf("cuanto", "cuanta", "cuantos", "cuales", "cual", "en que", "donde", "muestrame", "muestra", "dime", "ensename", "como voy", "quiero ver", "ver mis", "saldo", "disponible", "resumen")
 private val RecordCommands = arrayOf("registra", "registrar", "anota", "anotar", "agrega", "agregar", "apunta", "guarda", "anade", "pon")
+
+/** Usa la tarifa guardada solo cuando el pasaje se dicta sin un monto. */
+private fun configuredFareDraft(normalized: String, config: TransitFareConfig?, nextId: Int, today: Int): VoiceDraft? {
+    if (config == null || normalized.any(Char::isDigit) || !normalized.hasAny("pasaje", "pasajes") ||
+        movementKind(normalized).isIncome ||
+        normalized.hasAny(*QueryWords) || normalized.hasAny("que", "precio", "cuesta", "vale")
+    ) return null
+    val useHalf = when {
+        normalized.hasAny("medio pasaje", "medio pasajes") -> true
+        normalized.hasAny("pasaje completo", "pasajes completos") -> false
+        else -> config.useHalf
+    }
+    val date = civilDateFromEpochDays(today)
+    return VoiceDraft(config.copy(useHalf = useHalf).movement(nextId).copy(day = date.day, month = date.month, year = date.year))
+}
 
 /** Consulta financiera, o null si la frase no es una pregunta. */
 internal fun parseVoiceQuery(text: String, followUpOf: VoiceQuery? = null): VoiceQuery? {

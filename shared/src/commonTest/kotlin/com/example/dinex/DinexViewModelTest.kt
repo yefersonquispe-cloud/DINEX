@@ -76,6 +76,48 @@ class DinexViewModelTest {
         assertEquals(3, model.state.value.data.movements.size)
     }
 
+    @Test fun appWritesPreserveVoiceSavesAndUndosFromTheSameProfile() {
+        val store = MemoryDinexStore()
+        val appRepository = repository(store)
+        val serviceRepository = repository(store)
+        val model = DinexViewModel(appRepository)
+        model.createAccount(account())
+        model.saveMovement(expense(1))
+        val email = "qa@dinex.test"
+        val voice = Movement(2, "Pasaje · Arequipa", "Transporte", 1.30, false, 2, "Efectivo")
+
+        // The service saves while the app's ViewModel still has only movement 1.
+        serviceRepository.saveProfile(email, serviceRepository.profile(email).let {
+            it.copy(movements = listOf(voice) + it.movements)
+        })
+        model.setDailyLimit(60f)
+        assertEquals(listOf(2, 1), appRepository.profile(email).movements.map { it.id })
+
+        // The service undoes movement 2 while the ViewModel still displays it.
+        serviceRepository.saveProfile(email, serviceRepository.profile(email).let {
+            it.copy(movements = it.movements.filterNot { movement -> movement.id == 2 })
+        })
+        model.setDailyLimit(70f)
+        assertEquals(listOf(1), appRepository.profile(email).movements.map { it.id })
+
+        // A new app movement based on a stale nextId must not replace the service's movement.
+        serviceRepository.saveProfile(email, serviceRepository.profile(email).let {
+            it.copy(movements = listOf(voice) + it.movements)
+        })
+        model.saveMovement(expense(2).copy(title = "Desde la app"))
+        assertEquals(listOf("Desde la app", "Pasaje · Arequipa", "Almuerzo"),
+            appRepository.profile(email).movements.map { it.title })
+        assertEquals(3, appRepository.profile(email).movements.map { it.id }.distinct().size)
+
+        val halfFare = voice.copy(id = 4, title = "Medio pasaje · Arequipa", amount = 0.50)
+        serviceRepository.saveProfile(email, serviceRepository.profile(email).let {
+            it.copy(movements = listOf(halfFare) + it.movements)
+        })
+        model.deleteMovement(expense(1))
+        assertEquals(listOf("Medio pasaje · Arequipa", "Desde la app", "Pasaje · Arequipa"),
+            appRepository.profile(email).movements.map { it.title })
+    }
+
     @Test fun streakIsZeroOnceADayIsMissed() {
         val data = FinancialData(streak = 7, streakDay = 100)
         assertEquals(7, data.activeStreak(today = 100))

@@ -629,7 +629,11 @@ internal class DinexViewModel(
         mutableState.value = sessionState(value.accounts, email = null)
     }
 
-    fun nextMovementId() = (value.data.movements.maxOfOrNull { it.id } ?: 0) + 1
+    // También mira lo guardado por la burbuja de voz, para no repetir un id (Deshacer borra por id).
+    fun nextMovementId() = maxOf(
+        value.data.movements.maxOfOrNull { it.id } ?: 0,
+        value.email?.let { repository.profile(it).movements.maxOfOrNull { m -> m.id } } ?: 0,
+    ) + 1
     fun nextReminderId() = (value.data.reminders.maxOfOrNull { it.id } ?: 0) + 1
     fun saveMovement(movement: Movement, confirmed: Boolean = false, reminderId: Int? = null) {
         if (!movement.amount.isFinite() || movement.amount <= 0) return
@@ -828,9 +832,34 @@ internal class DinexViewModel(
 
     private fun persist(data: FinancialData) {
         val email = value.email ?: return
-        repository.saveProfile(email, data)
-        mutableState.value = value.copy(data = data)
+        val stored = repository.profile(email)
+        val current = value.data
+        val updated = if (stored.movements != current.movements) data.copy(
+            movements = rebaseMovements(current.movements, data.movements, stored.movements),
+        ) else data
+        repository.saveProfile(email, updated)
+        mutableState.value = value.copy(data = updated)
         scheduleSync()
+    }
+
+    /** Apply this screen's movement edits to service changes saved since the last refresh. */
+    private fun rebaseMovements(base: List<Movement>, edited: List<Movement>, stored: List<Movement>): List<Movement> {
+        val originals = base.associateBy { it.id }
+        val keptIds = edited.mapTo(mutableSetOf()) { it.id }
+        val result = stored.filterTo(mutableListOf()) { it.id !in originals || it.id in keptIds }
+        var nextId = maxOf(stored.maxOfOrNull { it.id } ?: 0, edited.maxOfOrNull { it.id } ?: 0) + 1
+        // Add in reverse order so multiple newly added movements retain their display order.
+        edited.asReversed().filter { originals[it.id] != it }.forEach { movement ->
+            val at = result.indexOfFirst { it.id == movement.id }
+            if (originals[movement.id] == null && at >= 0) {
+                result.add(0, movement.copy(id = nextId++))
+            } else if (at >= 0) {
+                result[at] = movement
+            } else {
+                result.add(0, movement)
+            }
+        }
+        return result
     }
 
     /** Sesión de la cuenta para consultar la alcancía; null si no hay sesión o ya no es válida. */
