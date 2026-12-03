@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.max
 
 @Composable
 internal fun InsightsPage(
@@ -165,7 +164,7 @@ internal fun ForecastCard(income: Double, expense: Double) {
     val day = currentDayOfMonth()
     val date = civilDateFromEpochDays()
     val daysInMonth = (28..31).last { validDate(date.year, date.month, it) }
-    val forecast = max(income - expense / day.coerceAtLeast(1) * daysInMonth, 0.0)
+    val forecast = income - expense / day.coerceAtLeast(1) * daysInMonth
     val monthProgress = (day / daysInMonth.toFloat()).coerceIn(0.05f, 1f)
     DinexCard(elevated = true, accent = Indigo, vibrant = true) {
         Text(t("Proyección de fin de mes"), color = Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
