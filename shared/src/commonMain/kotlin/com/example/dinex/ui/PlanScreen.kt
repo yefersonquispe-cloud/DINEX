@@ -302,11 +302,15 @@ internal fun PaymentPlanner(
 
 /** 0 = hoy, 1 = mañana, 2 = con fecha, 3 = sin fecha. Sirve para ordenar y para el color. */
 private fun reminderUrgency(date: String): Int = when (date.trim().uppercase()) {
-    "HOY" -> 0
-    "MAÑANA", "MANANA" -> 1
+    "HOY", reminderDayLabel(0) -> 0
+    "MAÑANA", "MANANA", reminderDayLabel(1) -> 1
     "PRÓXIMO", "PROXIMO", "" -> 3
     else -> 2
 }
+
+// Mismo formato que guarda el diálogo de recordatorio: "3 DIC".
+private fun reminderDayLabel(offset: Int): String =
+    civilDateFromEpochDays(currentDayIndex() + offset).let { "${it.day} ${currentMonthShort(it.month).uppercase()}" }
 
 private fun reminderHeadline(reminder: PaymentReminder): String {
     val amount = if (reminder.amount > 0) " de ${money(reminder.amount)}" else ""
@@ -331,6 +335,7 @@ internal fun PayLine(reminder: PaymentReminder, onDelete: () -> Unit) {
             parts.first() to (parts.getOrNull(1)?.toIntOrNull()?.let { currentMonthShort(it) } ?: "")
         }
         raw.toIntOrNull() != null -> raw to currentMonthShort()
+        raw.substringBefore(' ').toIntOrNull() != null -> raw.substringBefore(' ') to raw.substringAfter(' ')
         else -> "—" to ""
     }
     Row(
